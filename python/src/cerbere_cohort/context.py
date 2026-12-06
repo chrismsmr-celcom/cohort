@@ -1,8 +1,8 @@
 """Append-only, tenant-local context records for cross-agent continuity.
 
 The caller must pass an authenticated actor identity and a tenant-scoped
-connection. This module deliberately does not infer identity or perform
-secret redaction; transports must authorize and sanitize before calling it.
+connection. This module does not infer identity. It applies a conservative
+baseline secret-redaction pass before content or metadata is persisted.
 """
 from __future__ import annotations
 
@@ -13,6 +13,8 @@ import time
 import uuid
 from datetime import datetime, timezone
 from typing import Any
+
+from .redaction import sanitize_context_payload
 
 
 MAX_CONTEXT_BYTES = 64 * 1024
@@ -116,6 +118,18 @@ class ContextStore:
             metadata = {}
         if not isinstance(metadata, dict):
             raise ContextError("metadata must be a JSON object")
+        try:
+            content, content_redactions = sanitize_context_payload(content)
+            metadata, metadata_redactions = sanitize_context_payload(metadata)
+        except ValueError as exc:
+            raise ContextError(str(exc), "invalid_context") from exc
+        redaction_count = content_redactions + metadata_redactions
+        if redaction_count:
+            # Reserved server-owned metadata; never trust a caller's value.
+            metadata["_cohort_security"] = {
+                "redaction_policy": "baseline-v1",
+                "redacted_values": redaction_count,
+            }
         content_json = _json(content)
         metadata_json = _json(metadata)
         if len(content_json.encode("utf-8")) > MAX_CONTEXT_BYTES:
