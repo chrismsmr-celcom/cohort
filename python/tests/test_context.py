@@ -1,4 +1,5 @@
 import threading
+import time
 
 import pytest
 
@@ -111,3 +112,16 @@ def test_postgres_context_table_is_qualified_to_tenant_schema():
     )
     assert "org_123.cohort_context_records" in statement
     assert "public.cohort_context_records" not in statement
+
+
+
+def test_expired_context_is_not_returned(tmp_path):
+    workspace = PersistentWorkspace(tmp_path / "context-expiry.db")
+    store = ContextStore(workspace._conn)
+    store.append(
+        actor_id="agent-a", context_id="temporary", context_type="checkpoint",
+        content={"temporary": True}, source="test", expires_at=time.time() - 1,
+    )
+    assert store.latest("temporary") is None
+    assert store.list_recent() == []
+    workspace.close()
