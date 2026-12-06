@@ -23,7 +23,7 @@ def test_context_store_redacts_content_and_metadata_before_persistence(tmp_path)
     assert "abcdefghijklmnop" not in record["content"]["note"]
     assert record["metadata"]["password"] == REDACTED
     assert record["metadata"]["_cohort_security"]["redaction_policy"] == "baseline-v1"
-    assert record["metadata"]["_cohort_security"]["redacted_values"] == 3
+    assert record["metadata"]["_cohort_security"]["redacted_values"] == 4
 
     stored = workspace._conn.execute(
         "SELECT content_json, metadata_json FROM context_records WHERE record_id = ?",
