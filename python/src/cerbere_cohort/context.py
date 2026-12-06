@@ -126,7 +126,15 @@ class ContextStore:
                     (actor_id, idempotency_key),
                 ).fetchone()
                 if existing:
-                    if existing["content_hash"] != digest or existing["context_type"] != context_type:
+                    if (
+                        existing["content_hash"] != digest
+                        or existing["context_type"] != context_type
+                        or existing["source"] != source
+                        or existing["task_id"] != task_id
+                        or existing["session_id"] != session_id
+                        or existing["metadata_json"] != metadata_json
+                        or (context_id is not None and existing["context_id"] != context_id)
+                    ):
                         raise ContextError(
                             "Idempotency key was reused for different context content",
                             "idempotency_key_reused",
