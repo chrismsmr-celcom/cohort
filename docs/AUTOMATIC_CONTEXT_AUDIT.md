@@ -32,9 +32,21 @@
 - Verify test fixtures and existing PostgreSQL integration-test coverage.
 - Verify supported lifecycle hooks against current official Claude Code, Codex and Cursor documentation before promising automatic capture.
 
-## Initial implementation decision
+## First implementation slice now on the branch
 
-Implement one shared context service over the existing tenant database connection. Keep context records separate from the event journal but write a corresponding immutable event in the same transaction. Use append-only revisions with explicit supersession rather than silent overwrites. Start with deterministic filters; defer embeddings and LLM summarization.
+- Added `cerbere_cohort.context.ContextStore`, an append-only SQLite/PostgreSQL-compatible record store with revision chains, content hashes, provenance fields, task/session references, 64 KiB content bounds and idempotency checks.
+- Added explicit PostgreSQL tenant-schema mapping for `context_records`.
+- Exposed `context_append`, `context_list` and `context_get` through MCP. Writes derive actor identity from the authenticated MCP principal and derive `source` from the transport; caller-supplied actor identity/source are not accepted.
+- MCP context operations reuse the existing `workspace:read` and `workspace:write` scopes.
+- Added SQLite tests for revisions, idempotency, size/limit validation and concurrent revision allocation. These tests have not yet been confirmed green on the latest branch head.
+
+## Remaining before this slice is production-ready
+
+- Wire the same store into REST and the public Python SDK.
+- Add secret/sensitive-data filtering before any automatic capture; the current store is not a safe destination for raw prompts or transcripts.
+- Add event-journal integration without breaking deterministic workspace replay.
+- Add and run PostgreSQL tenant-isolation and concurrency integration tests.
+- Validate MCP tool registration and run the full Python/MCP test suites.
 
 ## Audit completion gate
 
