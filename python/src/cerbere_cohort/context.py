@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import time
 import uuid
 from datetime import datetime, timezone
@@ -105,6 +106,12 @@ class ContextStore:
             not isinstance(idempotency_key, str) or not idempotency_key.strip() or len(idempotency_key) > 200
         ):
             raise ContextError("idempotency_key must be a non-empty string of at most 200 characters")
+        if expires_at is not None and (
+            not isinstance(expires_at, (int, float))
+            or isinstance(expires_at, bool)
+            or not math.isfinite(expires_at)
+        ):
+            raise ContextError("expires_at must be a finite Unix timestamp")
         if metadata is None:
             metadata = {}
         if not isinstance(metadata, dict):
@@ -176,8 +183,9 @@ class ContextStore:
     def latest(self, context_id: str) -> dict[str, Any] | None:
         row = self._conn.execute(
             "SELECT * FROM context_records WHERE context_id = ? "
+            "AND (expires_at IS NULL OR expires_at > ?) "
             "ORDER BY revision DESC LIMIT 1",
-            (context_id,),
+            (context_id, time.time()),
         ).fetchone()
         return self._serialize(row) if row else None
 
@@ -197,7 +205,9 @@ class ContextStore:
         if session_id is not None:
             clauses.append("session_id = ?")
             params.append(session_id)
-        where = " WHERE " + " AND ".join(clauses) if clauses else ""
+        clauses.append("(expires_at IS NULL OR expires_at > ?)")
+        params.append(time.time())
+        where = " WHERE " + " AND ".join(clauses)
         params.append(limit)
         rows = self._conn.execute(
             "SELECT * FROM context_records" + where +
