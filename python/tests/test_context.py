@@ -100,3 +100,14 @@ def test_context_store_serializes_concurrent_revisions(tmp_path):
     assert sorted(item["revision"] for item in results) == [1, 2]
     workspace.close()
     second_workspace.close()
+
+
+
+def test_postgres_context_table_is_qualified_to_tenant_schema():
+    from cerbere_cohort.postgres import _Connection
+
+    statement = _Connection._translate(
+        "SELECT * FROM context_records WHERE context_id = ?", "org_123"
+    )
+    assert "org_123.cohort_context_records" in statement
+    assert "public.cohort_context_records" not in statement
