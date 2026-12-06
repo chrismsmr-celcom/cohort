@@ -86,7 +86,7 @@ The context store adds a tenant-local, append-only record stream alongside the w
 
 REST and MCP can append, list, and read context records. Writes use the existing workspace write permission; reads use the existing workspace read permission. Actor identity and transport provenance are assigned by the server, not trusted from caller-supplied fields.
 
-This is structured context persistence, not automatic conversation capture. Agents or adapters must explicitly submit useful checkpoints. The current store does not yet redact secrets, summarize transcripts, perform semantic retrieval, or guarantee automatic continuity between client sessions. Do not submit raw prompts, transcripts, credentials, or unreviewed environment data.
+This is structured context persistence, not automatic conversation capture. Agents or adapters must explicitly submit useful checkpoints. The store applies a baseline redaction pass to sensitive object keys, common token formats, bearer credentials, private-key blocks, and common secret assignments before persistence. This is defense in depth, not a guarantee that arbitrary secrets or personal data will be detected. Minimize input at the adapter boundary; do not submit raw prompts, full transcripts, credentials, or unreviewed environment data. The store does not summarize transcripts, perform semantic retrieval, or guarantee automatic continuity between client sessions.
 
 ## 6. Connection interfaces
 
