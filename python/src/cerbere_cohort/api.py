@@ -24,6 +24,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StrictInt, field_validator, model_validator
 from cerbere_cohort.workspace import Branch, Workspace, _MISSING
 from cerbere_cohort.events import event_actor
+from cerbere_cohort.context import ContextStore, ContextError, ensure_context_schema
 from cerbere_cohort.telemetry import send_installation_ping
 from cerbere_cohort.observability import (
     encrypt_headers, decrypt_headers, normalize_otlp_endpoint,
@@ -119,6 +120,7 @@ def _ensure_api_branches_schema(conn, *, postgres: bool) -> None:
 if not DATABASE_URL:
     _ensure_api_branches_schema(workspace._conn, postgres=False)
     ensure_task_schema(workspace._conn)
+    ensure_context_schema(workspace._conn)
 
 def _save_api_branch(branch_id: str, item: dict[str, Any], *, commit: bool = True) -> None:
     b = item['branch']
@@ -711,6 +713,15 @@ def _branch_summary(branch_id: str, item: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+class ContextCreateRequest(BaseModel):
+    context_type: str = Field(min_length=1, max_length=80)
+    content: Any
+    context_id: str | None = Field(default=None, min_length=1, max_length=128)
+    task_id: str | None = Field(default=None, min_length=1, max_length=128)
+    session_id: str | None = Field(default=None, min_length=1, max_length=128)
+    metadata: dict[str, Any] = Field(default_factory=dict)
+
+
 class TaskCreateRequest(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     payload: Any = Field(default_factory=dict)
@@ -767,6 +778,73 @@ def _task_call(operation):
         return operation()
     except TaskError as exc:
         raise HTTPException(exc.status_code, detail={"code": exc.code, "message": str(exc)}) from exc
+
+
+def _context_store() -> ContextStore:
+    return ContextStore(workspace._conn)
+
+
+def _context_actor(context: dict[str, Any]) -> str:
+    actor_id = context.get("agent_id") if context.get("principal_type") == "agent" else context.get("user_id")
+    if not isinstance(actor_id, str) or not actor_id.strip():
+        raise HTTPException(403, "Authenticated actor identity is required")
+    return actor_id
+
+
+@app.post("/api/context", status_code=201)
+def append_context(
+    body: ContextCreateRequest,
+    context: dict[str, Any] = Depends(require_workspace_write_access),
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+):
+    if not isinstance(idempotency_key, str):
+        idempotency_key = None
+    if idempotency_key is not None and (not idempotency_key.strip() or len(idempotency_key) > 200):
+        raise HTTPException(422, "Idempotency-Key must contain 1 to 200 characters")
+    try:
+        with _lock:
+            return _context_store().append(
+                actor_id=_context_actor(context),
+                context_type=body.context_type,
+                content=body.content,
+                source="rest",
+                context_id=body.context_id,
+                task_id=body.task_id,
+                session_id=body.session_id,
+                metadata=body.metadata,
+                idempotency_key=idempotency_key,
+            )
+    except ContextError as exc:
+        status = 409 if exc.code == "idempotency_key_reused" else 422
+        raise HTTPException(status, detail={"code": exc.code, "message": str(exc)}) from exc
+
+
+@app.get("/api/context")
+def list_context(
+    limit: int = 50,
+    task_id: str | None = None,
+    session_id: str | None = None,
+    context: dict[str, Any] = Depends(require_workspace_read_access),
+):
+    try:
+        with _lock:
+            return {"items": _context_store().list_recent(
+                limit=limit, task_id=task_id, session_id=session_id
+            )}
+    except ContextError as exc:
+        raise HTTPException(422, detail={"code": exc.code, "message": str(exc)}) from exc
+
+
+@app.get("/api/context/{context_id}")
+def get_context(
+    context_id: str,
+    context: dict[str, Any] = Depends(require_workspace_read_access),
+):
+    with _lock:
+        item = _context_store().latest(context_id)
+        if item is None:
+            raise HTTPException(404, "Context not found")
+        return item
 
 
 @app.post("/api/tasks", status_code=201)

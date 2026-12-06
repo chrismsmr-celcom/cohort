@@ -32,6 +32,7 @@ from cerbere_cohort.postgres import _Connection as PostgresConnection
 from cerbere_cohort.postgres import PostgresPersistentWorkspace
 from cerbere_cohort.workspace import Branch
 from cerbere_cohort.tasks import TaskCoordinator, TaskError
+from cerbere_cohort.context import ContextStore
 
 
 def _error_envelope(exc: Exception) -> dict[str, Any]:
@@ -292,6 +293,7 @@ class CohortService:
             self.workspace = PersistentWorkspace(self.db_path, require_leases=require_leases)
         self._db = self.workspace._conn
         self._lock = threading.RLock()
+        self.contexts = ContextStore(self._db)
         self._db.execute(
             """
             CREATE TABLE IF NOT EXISTS api_branches (
@@ -723,6 +725,38 @@ class CohortService:
             self.workspace.release_lease(agent_id, resource_key)
             return {"released": True}
 
+    def append_context(
+        self, context_type: str, content: Any,
+        context_id: str | None = None, task_id: str | None = None,
+        session_id: str | None = None, metadata: dict[str, Any] | None = None,
+        idempotency_key: str | None = None,
+    ) -> dict[str, Any]:
+        self._require_scope('workspace:write')
+        principal = _request_principal.get()
+        actor_id = principal.get("agent_id") if principal is not None else self.authenticated_agent_id
+        if not actor_id:
+            raise MCPAuthorizationError("An authenticated agent identity is required to write context")
+        with self._lock:
+            return self.contexts.append(
+                actor_id=actor_id, context_type=context_type, content=content,
+                source="mcp", context_id=context_id, task_id=task_id,
+                session_id=session_id, metadata=metadata,
+                idempotency_key=idempotency_key,
+            )
+
+    def list_context(self, limit: int = 50, task_id: str | None = None,
+                     session_id: str | None = None) -> list[dict[str, Any]]:
+        self._require_scope('workspace:read')
+        with self._lock:
+            return self.contexts.list_recent(
+                limit=limit, task_id=task_id, session_id=session_id
+            )
+
+    def get_context(self, context_id: str) -> dict[str, Any] | None:
+        self._require_scope('workspace:read')
+        with self._lock:
+            return self.contexts.latest(context_id)
+
     def get_events(self, limit: int = 50) -> list[dict[str, Any]]:
         self._require_scope('workspace:read')
         if limit < 1 or limit > 1000:
@@ -943,6 +977,33 @@ def create_server(service: CohortService, host: str = "127.0.0.1", port: int = 8
     def lease_release(agent_id: str, resource_key: str) -> dict[str, bool]:
         """Release a lease owned by the calling agent."""
         return service.release_lease(agent_id, resource_key)
+
+    @mcp.tool()
+    @structured_tool_errors
+    def context_append(
+        context_type: str, content: Any,
+        context_id: str | None = None, task_id: str | None = None,
+        session_id: str | None = None, metadata: dict[str, Any] | None = None,
+        idempotency_key: str | None = None,
+    ) -> dict[str, Any]:
+        """Append a versioned context record attributed to the authenticated agent."""
+        return service.append_context(
+            context_type, content, context_id, task_id, session_id,
+            metadata, idempotency_key,
+        )
+
+    @mcp.tool()
+    @structured_tool_errors
+    def context_list(limit: int = 50, task_id: str | None = None,
+                     session_id: str | None = None) -> list[dict[str, Any]]:
+        """List recent shared context records, optionally filtered by task or session."""
+        return service.list_context(limit, task_id, session_id)
+
+    @mcp.tool()
+    @structured_tool_errors
+    def context_get(context_id: str) -> dict[str, Any] | None:
+        """Read the latest revision of a shared context record."""
+        return service.get_context(context_id)
 
     @mcp.tool()
     @structured_tool_errors

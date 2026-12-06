@@ -80,6 +80,14 @@ The persistent workspace stores content-addressed snapshots, event records, leas
 
 Events provide an inspectable history of workspace, branch, lease, task, and related coordination activity. JSONL export is available for downstream analysis. The Rust trace utility is an early tool for basic event-log inspection.
 
+### 5.1 Shared context records
+
+The context store adds a tenant-local, append-only record stream alongside the workspace event journal. Each logical context has a stable `context_id` and monotonically increasing revisions. A revision records its content hash, transport source, authenticated actor, optional task/session references, metadata, timestamp, and the prior revision it supersedes.
+
+REST and MCP can append, list, and read context records. Writes use the existing workspace write permission; reads use the existing workspace read permission. Actor identity and transport provenance are assigned by the server, not trusted from caller-supplied fields.
+
+This is structured context persistence, not automatic conversation capture. Agents or adapters must explicitly submit useful checkpoints. The current store does not yet redact secrets, summarize transcripts, perform semantic retrieval, or guarantee automatic continuity between client sessions. Do not submit raw prompts, transcripts, credentials, or unreviewed environment data.
+
 ## 6. Connection interfaces
 
 | Interface | Role |
