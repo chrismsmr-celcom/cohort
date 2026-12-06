@@ -6,12 +6,12 @@ from cerbere_cohort.redaction import REDACTED, sanitize_context_payload
 def test_redacts_sensitive_object_keys_recursively():
     payload = {
         "project": "alpha",
-        "credentials": {"api_key": "super-secret", "region": "eu"},
+        "auth_config": {"api_key": "super-secret", "region": "eu"},
         "steps": [{"access_token": "token-value", "action": "deploy"}],
     }
     cleaned, count = sanitize_context_payload(payload)
-    assert cleaned["credentials"]["api_key"] == REDACTED
-    assert cleaned["credentials"]["region"] == "eu"
+    assert cleaned["auth_config"]["api_key"] == REDACTED
+    assert cleaned["auth_config"]["region"] == "eu"
     assert cleaned["steps"][0]["access_token"] == REDACTED
     assert count == 2
 
