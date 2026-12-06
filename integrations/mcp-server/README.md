@@ -15,6 +15,7 @@ committed state, leases, events, open branches, and tasks in SQLite.
 - SQLite persistence, including unfinished branch state across server restarts.
 - Resource leases with renewal, fencing tokens, and an append-only event log.
 - Durable task lifecycle (`pending → assigned → running → completed/failed`) with task leases and fencing tokens.
+- Append-only shared context records with revisions, provenance, task/session references, content hashes and idempotent writes.
 - Atomic task-bound branch commits: stale task owners cannot publish workspace state.
 - Streamable HTTP for multiple clients, plus stdio for single-client setups.
 
@@ -126,7 +127,8 @@ optionally `COHORT_MCP_AGENT_ID`; stdio remains bound to that one credential
 for the lifetime of its process.
 
 The server enforces `workspace:read`, `workspace:write`, and
-`leases:write` scopes per tool. Each branch write must hold a lease for the
+`leases:write` scopes per tool. Context reads use `workspace:read`; context writes use
+`workspace:write` and are attributed to the authenticated agent identity. Each branch write must hold a lease for the
 key being changed. `lease_acquire` returns a monotonically increasing
 `fencing_token`; same-owner renewal extends expiry without changing the token,
 while takeover after expiry receives a higher token. Commits reject expired or
@@ -157,6 +159,9 @@ the configured organization.
 | `lease_acquire` | Acquire a time-limited resource lease |
 | `lease_release` | Release a lease owned by an agent |
 | `get_events` | Read recent coordination events |
+| `context_append` | Append a versioned context record as the authenticated agent |
+| `context_list` | List recent shared context, optionally filtered by task or session |
+| `context_get` | Read the latest revision of a context record |
 
 ### Recommended agent workflow
 
