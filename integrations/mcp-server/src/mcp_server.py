@@ -726,7 +726,7 @@ class CohortService:
             return {"released": True}
 
     def append_context(
-        self, context_type: str, content: Any, source: str,
+        self, context_type: str, content: Any,
         context_id: str | None = None, task_id: str | None = None,
         session_id: str | None = None, metadata: dict[str, Any] | None = None,
         idempotency_key: str | None = None,
@@ -739,7 +739,7 @@ class CohortService:
         with self._lock:
             return self.contexts.append(
                 actor_id=actor_id, context_type=context_type, content=content,
-                source=source, context_id=context_id, task_id=task_id,
+                source="mcp", context_id=context_id, task_id=task_id,
                 session_id=session_id, metadata=metadata,
                 idempotency_key=idempotency_key,
             )
@@ -981,14 +981,14 @@ def create_server(service: CohortService, host: str = "127.0.0.1", port: int = 8
     @mcp.tool()
     @structured_tool_errors
     def context_append(
-        context_type: str, content: Any, source: str,
+        context_type: str, content: Any,
         context_id: str | None = None, task_id: str | None = None,
         session_id: str | None = None, metadata: dict[str, Any] | None = None,
         idempotency_key: str | None = None,
     ) -> dict[str, Any]:
         """Append a versioned context record attributed to the authenticated agent."""
         return service.append_context(
-            context_type, content, source, context_id, task_id, session_id,
+            context_type, content, context_id, task_id, session_id,
             metadata, idempotency_key,
         )
 
