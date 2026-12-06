@@ -25,7 +25,7 @@
 
 ## Open audit items — do not assume these are solved
 
-- Verify exactly how MCP constructs and caches tenant runtimes and whether its context can call the same service layer as REST without a second registry.
+- MCP currently has a separate `CohortService` facade and a request-principal ContextVar. Its hosted tenant service is created per authenticated organization, while REST uses `tenant_runtime.py` request-bound proxies. Both use PostgreSQL tenant schemas, but their in-memory branch registries are distinct; persisted branch state is the bridge. A new context service must therefore be database-backed and transport-neutral, not attached only to either in-memory registry. Verify the complete MCP service-cache lifecycle and tool scope decorators before wiring it.
 - Verify the SDK's public API conventions and packaging before adding methods.
 - Verify transaction behavior for the proposed context table on both SQLite and PostgreSQL, including multi-process writes and PostgreSQL tenant schema qualification.
 - Verify current API and MCP scope checks at the exact tool/route registration points before adding context read/write scopes.
