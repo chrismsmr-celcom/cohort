@@ -34,7 +34,7 @@
 
 ## First implementation slice now on the branch
 
-- Added `cerbere_cohort.context.ContextStore`, an append-only SQLite/PostgreSQL-compatible record store with revision chains, content hashes, provenance fields, task/session references, 64 KiB content bounds and idempotency checks.
+- Added `cerbere_cohort.context.ContextStore`, an append-only SQLite/PostgreSQL-compatible record store with revision chains, content hashes, provenance fields, task/session references, 64 KiB content bounds, idempotency checks and read-time expiry enforcement.
 - Added explicit PostgreSQL tenant-schema mapping for `context_records`.
 - Exposed `context_append`, `context_list` and `context_get` through MCP. Writes derive actor identity from the authenticated MCP principal and derive `source` from the transport; caller-supplied actor identity/source are not accepted.
 - Added REST endpoints: `POST /api/context`, `GET /api/context`, and `GET /api/context/{context_id}`. They reuse the existing workspace read/write dependencies and attribute writes to the authenticated user or agent.
