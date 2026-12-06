@@ -114,6 +114,7 @@ class ContextStore:
         if len(content_json.encode("utf-8")) > MAX_CONTEXT_BYTES:
             raise ContextError("Context content exceeds the 64 KiB limit", "context_too_large")
         digest = hashlib.sha256(content_json.encode("utf-8")).hexdigest()
+        requested_context_id = context_id
         context_id = context_id or str(uuid.uuid4())
         now = datetime.now(timezone.utc).isoformat()
         record_id = str(uuid.uuid4())
@@ -133,7 +134,7 @@ class ContextStore:
                         or existing["task_id"] != task_id
                         or existing["session_id"] != session_id
                         or existing["metadata_json"] != metadata_json
-                        or (context_id is not None and existing["context_id"] != context_id)
+                        or (requested_context_id is not None and existing["context_id"] != requested_context_id)
                     ):
                         raise ContextError(
                             "Idempotency key was reused for different context content",
