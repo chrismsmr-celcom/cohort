@@ -1,6 +1,6 @@
 # Automatic Context Continuity — Architecture Proposal
 
-**Status:** Proposed; implementation not yet shipped  
+**Status:** In progress; persistent context, resume bundles, task-claim bundles, and the public Python SDK are implemented. Atomic journal integration is under validation.  
 **Branch:** `feat/automatic-context-continuity`  
 **Product goal:** Make Cohort the persistent shared context layer that lets compatible agents resume work without a human maintaining a root-level Markdown file.
 
@@ -31,7 +31,7 @@ Existing Cohort primitives to build on:
 | Versioned key-value workspace and branches | Store shared project state and preserve conflict-aware writes |
 | Event journal / JSONL history | Record context lifecycle and adapter activity |
 | SQLite / PostgreSQL persistence | Keep local and hosted context durable |
-| REST, Python SDK and MCP | Expose one consistent context contract |
+| REST, Python SDK and MCP | Expose one consistent context contract; SDK methods are now available in `cerbere_cohort.sdk` |
 
 Do not create a second task system, agent identity system, or competing event journal.
 
@@ -91,6 +91,33 @@ Provide consistent operations through REST, Python SDK and MCP:
 
 Exact names may follow existing API naming conventions. Every write must be authenticated, scoped and attributed to the request actor.
 
+### Public Python SDK
+
+The synchronous standard-library client is exposed as `CohortClient` from `cerbere_cohort`. It supports explicit checkpoint writes, bounded resume reads, task creation, and task claims that return the server-generated resume bundle.
+
+```python
+from cerbere_cohort import CohortClient
+
+client = CohortClient(
+    "https://YOUR_COHORT_API",
+    api_key="YOUR_AGENT_CREDENTIAL",
+    organization_id="YOUR_WORKSPACE_ID",
+)
+
+client.append_context(
+    "checkpoint",
+    {"completed": ["API change"], "next": ["run integration tests"]},
+    context_id="release-task",
+    task_id="release-task",
+    idempotency_key="release-task-checkpoint-001",
+)
+
+claim = client.claim_task("release-task", "agent-b")
+resume_bundle = claim["resume_bundle"]
+```
+
+This is explicit capture. It does not read hidden Claude Code, Codex, Cursor, or other private conversation state.
+
 ## 7. Client capture strategy
 
 Use adapters, not assumptions that all clients expose the same lifecycle API.
@@ -127,10 +154,10 @@ Each adapter must declare its capture capabilities: session start/end, task star
 Map existing models, persistence, events, API auth and MCP tools. Finalize schema and migration strategy. Identify which current primitives are truly shared across REST and MCP deployments.
 
 ### Phase B — Persistent context core
-Add storage, revisions, provenance, deterministic search, checkpoint and resume-bundle services. Cover SQLite and PostgreSQL.
+Storage, revisions, provenance, redaction, deterministic resume bundles, and SQLite/PostgreSQL tenant isolation are implemented. Atomic context-plus-journal persistence is now being added and must pass rollback and PostgreSQL integration tests.
 
 ### Phase C — Interfaces and generic MCP
-Expose the same operations through SDK, REST and MCP. Add a generic bootstrap/checkpoint example.
+REST, MCP, task-claim resume bundles, and the public Python SDK are implemented. Remaining work: validate atomic writes across both persistence backends and publish a real two-agent handoff example.
 
 ### Phase D — Native adapters
 Implement one client adapter at a time, starting with the client whose lifecycle hooks are verified and most useful. Validate actual capture rather than documentation-only claims.
