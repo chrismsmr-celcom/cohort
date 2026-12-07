@@ -131,3 +131,94 @@ def test_shared_connection_serializes_complete_transactions(migrated_database):
         first.join(timeout=5)
         second.join(timeout=5)
         connection.close()
+
+
+
+def test_context_records_are_isolated_between_organization_schemas(migrated_database):
+    import uuid
+
+    from cerbere_cohort.context import ContextStore
+    from cerbere_cohort.postgres import PostgresPersistentWorkspace
+
+    org_a = str(uuid.uuid4())
+    org_b = str(uuid.uuid4())
+    workspace_a = PostgresPersistentWorkspace(DATABASE_URL, organization_id=org_a)
+    workspace_b = PostgresPersistentWorkspace(DATABASE_URL, organization_id=org_b)
+    context_id = f"shared-project-{uuid.uuid4()}"
+    try:
+        store_a = ContextStore(workspace_a._conn)
+        store_b = ContextStore(workspace_b._conn)
+
+        record_a = store_a.append(
+            actor_id="agent-a",
+            context_id=context_id,
+            context_type="checkpoint",
+            content={"owner": "organization-a"},
+            source="integration-test",
+            idempotency_key="same-key",
+        )
+        record_b = store_b.append(
+            actor_id="agent-a",
+            context_id=context_id,
+            context_type="checkpoint",
+            content={"owner": "organization-b"},
+            source="integration-test",
+            idempotency_key="same-key",
+        )
+
+        assert record_a["revision"] == record_b["revision"] == 1
+        assert store_a.latest(context_id)["content"] == {"owner": "organization-a"}
+        assert store_b.latest(context_id)["content"] == {"owner": "organization-b"}
+        assert store_a.latest(context_id)["record_id"] != store_b.latest(context_id)["record_id"]
+    finally:
+        workspace_a.close()
+        workspace_b.close()
+
+
+def test_context_revisions_are_serialized_across_postgres_connections(migrated_database):
+    import uuid
+
+    from cerbere_cohort.context import ContextStore
+    from cerbere_cohort.postgres import PostgresPersistentWorkspace
+
+    organization_id = str(uuid.uuid4())
+    workspace_a = PostgresPersistentWorkspace(DATABASE_URL, organization_id=organization_id)
+    workspace_b = PostgresPersistentWorkspace(DATABASE_URL, organization_id=organization_id)
+    context_id = f"concurrent-context-{uuid.uuid4()}"
+    stores = [ContextStore(workspace_a._conn), ContextStore(workspace_b._conn)]
+    barrier = threading.Barrier(2)
+    results = []
+    failures = []
+
+    def append(store, actor_id):
+        try:
+            barrier.wait(timeout=5)
+            results.append(store.append(
+                actor_id=actor_id,
+                context_id=context_id,
+                context_type="checkpoint",
+                content={"actor": actor_id},
+                source="integration-test",
+            ))
+        except BaseException as exc:
+            failures.append(exc)
+
+    threads = [
+        threading.Thread(target=append, args=(stores[0], "agent-a")),
+        threading.Thread(target=append, args=(stores[1], "agent-b")),
+    ]
+    try:
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=15)
+
+        assert all(not thread.is_alive() for thread in threads)
+        assert failures == []
+        assert sorted(record["revision"] for record in results) == [1, 2]
+        latest = stores[0].latest(context_id)
+        assert latest["revision"] == 2
+        assert latest["supersedes_id"] in {record["record_id"] for record in results}
+    finally:
+        workspace_a.close()
+        workspace_b.close()
