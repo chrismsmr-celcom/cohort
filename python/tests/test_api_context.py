@@ -86,3 +86,34 @@ def test_rest_resume_returns_latest_context_revision_for_authenticated_reader(tm
     assert project["revision"] == 2
     assert project["content"]["status"] == "active"
     workspace.close()
+
+
+
+def test_rest_task_claim_includes_shared_and_task_resume_context(tmp_path, monkeypatch):
+    from cerbere_cohort.tasks import TaskCoordinator
+
+    workspace = PersistentWorkspace(tmp_path / "api-task-resume.db")
+    monkeypatch.setattr(api, "workspace", workspace)
+    task = TaskCoordinator(workspace._conn).create("Continue context work", {})
+    store = ContextStore(workspace._conn)
+    store.append(
+        actor_id="agent-a", context_id="project",
+        context_type="project_fact", content={"repository": "cohort"}, source="mcp",
+    )
+    store.append(
+        actor_id="agent-a", context_id="checkpoint",
+        context_type="checkpoint", content={"next": "verify REST handoff"},
+        source="mcp", task_id=task["task_id"],
+    )
+
+    result = api.claim_task(
+        task["task_id"],
+        api.TaskClaimRequest(agent_id="agent-b", lease_seconds=30),
+        context={"principal_type": "agent", "agent_id": "agent-b"},
+    )
+
+    assert result["status"] == "assigned"
+    assert {item["context_id"] for item in result["resume_bundle"]["records"]} == {
+        "project", "checkpoint"
+    }
+    workspace.close()
