@@ -33,6 +33,7 @@ from cerbere_cohort.postgres import PostgresPersistentWorkspace
 from cerbere_cohort.workspace import Branch
 from cerbere_cohort.tasks import TaskCoordinator, TaskError
 from cerbere_cohort.context import ContextStore
+from cerbere_cohort.resume import build_resume_bundle
 
 
 def _error_envelope(exc: Exception) -> dict[str, Any]:
@@ -757,6 +758,19 @@ class CohortService:
         with self._lock:
             return self.contexts.latest(context_id)
 
+    def resume_context(
+        self, limit: int = 20, task_id: str | None = None,
+        session_id: str | None = None,
+    ) -> dict[str, Any]:
+        self._require_scope('workspace:read')
+        with self._lock:
+            records = self.contexts.list_recent(
+                limit=200, task_id=task_id, session_id=session_id
+            )
+            return build_resume_bundle(
+                records, task_id=task_id, session_id=session_id, limit=limit
+            )
+
     def get_events(self, limit: int = 50) -> list[dict[str, Any]]:
         self._require_scope('workspace:read')
         if limit < 1 or limit > 1000:
@@ -1004,6 +1018,15 @@ def create_server(service: CohortService, host: str = "127.0.0.1", port: int = 8
     def context_get(context_id: str) -> dict[str, Any] | None:
         """Read the latest revision of a shared context record."""
         return service.get_context(context_id)
+
+    @mcp.tool()
+    @structured_tool_errors
+    def context_resume(
+        limit: int = 20, task_id: str | None = None,
+        session_id: str | None = None,
+    ) -> dict[str, Any]:
+        """Build a bounded, deterministic resume bundle for another agent."""
+        return service.resume_context(limit, task_id, session_id)
 
     @mcp.tool()
     @structured_tool_errors

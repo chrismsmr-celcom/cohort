@@ -46,3 +46,37 @@ def test_rest_context_read_returns_latest_revision(tmp_path, monkeypatch):
     assert result["content"]["status"] == "new"
     assert result["supersedes_id"] == first["record_id"]
     workspace.close()
+
+
+
+def test_rest_resume_returns_latest_context_revision_for_authenticated_reader(tmp_path, monkeypatch):
+    workspace = PersistentWorkspace(tmp_path / "api-context-resume.db")
+    monkeypatch.setattr(api, "workspace", workspace)
+    store = ContextStore(workspace._conn)
+    store.append(
+        actor_id="agent-a", context_id="project",
+        context_type="project_fact", content={"name": "Cohort"}, source="mcp",
+    )
+    store.append(
+        actor_id="agent-a", context_id="project",
+        context_type="project_fact", content={"name": "Cohort", "status": "active"}, source="mcp",
+    )
+    store.append(
+        actor_id="agent-b", context_id="task",
+        context_type="checkpoint", content={"next": "write tests"}, source="mcp",
+        task_id="task-1",
+    )
+
+    result = api.resume_context(
+        limit=10,
+        task_id=None,
+        session_id=None,
+        context={"principal_type": "user", "user_id": "user-1"},
+    )
+
+    assert result["schema_version"] == "cohort.resume.v1"
+    assert result["count"] == 2
+    project = next(item for item in result["records"] if item["context_id"] == "project")
+    assert project["revision"] == 2
+    assert project["content"]["status"] == "active"
+    workspace.close()
