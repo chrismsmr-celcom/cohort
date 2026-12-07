@@ -94,6 +94,7 @@ class ContextStore:
         metadata: dict[str, Any] | None = None,
         idempotency_key: str | None = None,
         expires_at: float | None = None,
+        transactional: bool = True,
     ) -> dict[str, Any]:
         if not isinstance(actor_id, str) or not actor_id.strip() or len(actor_id) > MAX_ID_LENGTH:
             raise ContextError("An authenticated actor identity is required", "invalid_actor")
@@ -140,7 +141,8 @@ class ContextStore:
         now = datetime.now(timezone.utc).isoformat()
         record_id = str(uuid.uuid4())
 
-        self._conn.execute("BEGIN IMMEDIATE")
+        if transactional:
+            self._conn.execute("BEGIN IMMEDIATE")
         try:
             if idempotency_key:
                 existing = self._conn.execute(
@@ -161,7 +163,8 @@ class ContextStore:
                             "Idempotency key was reused for different context content",
                             "idempotency_key_reused",
                         )
-                    self._conn.commit()
+                    if transactional:
+                        self._conn.commit()
                     return self._serialize(existing)
 
             previous = self._conn.execute(
@@ -188,10 +191,12 @@ class ContextStore:
             row = self._conn.execute(
                 "SELECT * FROM context_records WHERE record_id = ?", (record_id,)
             ).fetchone()
-            self._conn.commit()
+            if transactional:
+                self._conn.commit()
             return self._serialize(row)
         except BaseException:
-            self._conn.rollback()
+            if transactional:
+                self._conn.rollback()
             raise
 
     def latest(self, context_id: str) -> dict[str, Any] | None:
