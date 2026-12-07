@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown, ChevronRight, Code2, ExternalLink, Menu, Search, ShieldCheck, Terminal, X } from "lucide-react";
 import cohortLogo from "./cohortLogo";
 import "./styles/docs.css";
 
-type Section = { id: string; title: string; body: React.ReactNode };
+type Section = { id: string; title: string; body: ReactNode };
 type Chapter = { id: string; title: string; summary: string; sections: Section[] };
 const code = (value: string) => <pre className="cd-code"><code>{value}</code></pre>;
 const chapters: Chapter[] = [
