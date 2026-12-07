@@ -166,6 +166,22 @@ python -m pip install -e "./python[dev]"
 python -m pytest python/tests
 ```
 
+## Hosted two-agent handoff verification
+
+The public REST API is deployed at `https://cohort-api-hoce.onrender.com`. To verify a real handoff with two separately authenticated agents, create two credentials in the same Cohort workspace:
+
+- `agent-a`: `workspace:read`, `workspace:write`
+- `agent-b`: `workspace:read`, `workspace:write`
+
+Set `COHORT_ORGANIZATION_ID`, `COHORT_AGENT_A_TOKEN`, and `COHORT_AGENT_B_TOKEN` in your local environment. Then run:
+
+```bash
+python -m pip install -e ./python
+python examples/hosted_two_agent_handoff.py
+```
+
+The script uses each credential only in its corresponding client. Agent A creates a task and writes workspace/task context; Agent B claims the task, verifies checkpoint provenance and context filtering, then completes it with the returned fencing token. It prints no credentials. See [the full hosted handoff guide](docs/HOSTED_TWO_AGENT_HANDOFF.md).
+
 ## Connect through MCP
 
 The MCP server exposes Cohort coordination tools to compatible clients. It supports Streamable HTTP for remote clients and stdio for local single-client setups.
