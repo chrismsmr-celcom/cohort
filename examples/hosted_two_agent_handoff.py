@@ -76,7 +76,7 @@ def main() -> None:
     )
 
     claim = agent_b.claim_task(task_id, agent_b_id, lease_seconds=120)
-    if claim.get("status") != "assigned" or claim.get("assigned_agent_id") != "agent-b":
+    if claim.get("status") != "assigned" or claim.get("assigned_agent_id") != agent_b_id:
         raise AssertionError(f"Unexpected task claim result: {claim}")
 
     bundle = claim.get("resume_bundle") or {}
