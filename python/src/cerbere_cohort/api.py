@@ -804,7 +804,7 @@ def append_context(
         raise HTTPException(422, "Idempotency-Key must contain 1 to 200 characters")
     try:
         with _lock:
-            return _context_store().append(
+            return workspace.append_context(
                 actor_id=_context_actor(context),
                 context_type=body.context_type,
                 content=body.content,
