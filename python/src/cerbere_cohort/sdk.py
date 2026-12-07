@@ -154,6 +154,7 @@ class CohortClient:
             "POST", f"/api/tasks/{quote(task_id, safe='')}/claim",
             payload={"agent_id": agent_id, "lease_seconds": lease_seconds},
         )
+
     def complete_task(
         self,
         task_id: str,
