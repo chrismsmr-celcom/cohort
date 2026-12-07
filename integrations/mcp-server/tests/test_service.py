@@ -297,7 +297,7 @@ def test_mcp_context_checkpoint_is_journaled_and_survives_restart(tmp_path):
     resumed = restarted.resume_context(task_id="handoff-task")
     assert resumed["records"][0]["content"]["next"] == "agent-b should run integration tests"
     assert len([
-        event for event in restarted.get_events()
-        if event["action"] == "context.appended"
+        event for event in restarted.workspace.get_events()
+        if event.action == "context.appended"
     ]) == 1
     restarted.close()
