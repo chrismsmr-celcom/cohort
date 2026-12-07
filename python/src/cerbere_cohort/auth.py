@@ -6,6 +6,7 @@ returned organization_id before a handler accesses it.
 """
 from __future__ import annotations
 
+import logging
 import os
 import threading
 import time
@@ -109,8 +110,10 @@ def authenticate_oauth_mcp_token(token: str) -> dict[str, Any]:
     resource_url = os.getenv(
         "COHORT_MCP_RESOURCE_URL", "https://cerbere-cohort.onrender.com/mcp"
     ).strip()
+    validation_stage = "jwks_key_lookup"
     try:
         signing_key = _jwks_client().get_signing_key_from_jwt(token)
+        validation_stage = "jwt_decode"
         claims = jwt.decode(
             token,
             signing_key.key,
@@ -120,11 +123,22 @@ def authenticate_oauth_mcp_token(token: str) -> dict[str, Any]:
             options={"require": ["exp", "iat", "sub", "iss", "aud"]},
             leeway=30,
         )
+        validation_stage = "subject_claim"
         user_id = str(UUID(str(claims["sub"])))
+        validation_stage = "oauth_client_claim"
         client_id = str(claims["client_id"])
         if not client_id or len(client_id) > 256:
-            raise ValueError("Invalid OAuth client")
+            raise ValueError("client_id claim is empty or exceeds 256 characters")
     except Exception as exc:
+        # Log the validation stage and exception reason, never the bearer token
+        # or the decoded claims. This makes OAuth 401s diagnosable in Render.
+        reason = " ".join(str(exc).split())[:400] or "(no exception message)"
+        logging.getLogger(__name__).warning(
+            "Cohort MCP OAuth authentication rejected: stage=%s exception=%s reason=%s",
+            validation_stage,
+            type(exc).__name__,
+            reason,
+        )
         raise HTTPException(status_code=401, detail="Invalid or expired Cohort OAuth token") from exc
 
     if not claims.get("organization_id"):
