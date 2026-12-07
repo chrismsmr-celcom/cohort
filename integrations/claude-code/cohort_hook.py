@@ -21,7 +21,7 @@ def _safe_metadata(event: dict[str, Any]) -> dict[str, Any]:
         "source": "claude_code",
         "hook_event": event.get("hook_event_name", "unknown"),
     }
-    for key in ("source", "model", "agent_type", "session_title", "tool_name", "duration_ms"):
+    for key in ("source", "model", "agent_type", "agent_id", "session_title", "tool_name", "duration_ms"):
         value = event.get(key)
         if isinstance(value, (str, int, float, bool)) and len(str(value)) <= 160:
             metadata[key] = value
@@ -70,9 +70,11 @@ def handle_hook(event: dict[str, Any], client: Any | None = None) -> str:
     if not isinstance(session_id, str) or not session_id:
         raise ValueError("Claude Code hook payload is missing session_id")
 
-    metadata = _safe_metadata(event)
-    fingerprint = _event_fingerprint(event, metadata)
     task_id = os.environ.get("COHORT_TASK_ID") or None
+    metadata = _safe_metadata(event)
+    if task_id:
+        metadata["cohort_task_id"] = task_id[:128]
+    fingerprint = _event_fingerprint(event, metadata)
     event_name = str(event.get("hook_event_name") or "unknown")
 
     client.append_context(
