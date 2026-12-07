@@ -25,6 +25,7 @@ from pydantic import BaseModel, Field, StrictInt, field_validator, model_validat
 from cerbere_cohort.workspace import Branch, Workspace, _MISSING
 from cerbere_cohort.events import event_actor
 from cerbere_cohort.context import ContextStore, ContextError, ensure_context_schema
+from cerbere_cohort.resume import build_resume_bundle
 from cerbere_cohort.telemetry import send_installation_ping
 from cerbere_cohort.observability import (
     encrypt_headers, decrypt_headers, normalize_otlp_endpoint,
@@ -833,6 +834,27 @@ def list_context(
             )}
     except ContextError as exc:
         raise HTTPException(422, detail={"code": exc.code, "message": str(exc)}) from exc
+
+
+@app.get("/api/context/resume")
+def resume_context(
+    limit: int = 20,
+    task_id: str | None = None,
+    session_id: str | None = None,
+    context: dict[str, Any] = Depends(require_workspace_read_access),
+):
+    try:
+        with _lock:
+            records = _context_store().list_recent(
+                limit=200, task_id=task_id, session_id=session_id
+            )
+            return build_resume_bundle(
+                records, task_id=task_id, session_id=session_id, limit=limit
+            )
+    except ContextError as exc:
+        raise HTTPException(422, detail={"code": exc.code, "message": str(exc)}) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 @app.get("/api/context/{context_id}")
