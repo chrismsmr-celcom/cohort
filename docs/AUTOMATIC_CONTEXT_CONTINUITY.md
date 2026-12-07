@@ -118,6 +118,10 @@ resume_bundle = claim["resume_bundle"]
 
 This is explicit capture. It does not read hidden Claude Code, Codex, Cursor, or other private conversation state.
 
+Both REST and MCP task-claim operations attach the same bounded resume bundle to the claim response. The bundle includes workspace-wide records and records scoped to the claimed task, while excluding records belonging to other tasks. Context writes also append a `context.appended` event in the same database transaction; a failed journal write must roll back the context row.
+
+The cross-agent acceptance test creates two independent MCP service instances with distinct authenticated agent identities against one shared database. Agent A creates a task and writes project/task context; Agent B claims the task and must receive A's checkpoint and provenance in the claim response. This validates service-level handoff, not hidden conversation capture or a production deployment test.
+
 ## 7. Client capture strategy
 
 Use adapters, not assumptions that all clients expose the same lifecycle API.
