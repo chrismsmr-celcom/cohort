@@ -222,3 +222,65 @@ def test_context_revisions_are_serialized_across_postgres_connections(migrated_d
     finally:
         workspace_a.close()
         workspace_b.close()
+
+
+def test_postgres_context_and_event_journal_commit_and_rollback_together(migrated_database, monkeypatch):
+    import uuid
+
+    from cerbere_cohort.context import ContextStore
+    from cerbere_cohort.postgres import PostgresPersistentWorkspace
+
+    organization_id = str(uuid.uuid4())
+    workspace = PostgresPersistentWorkspace(DATABASE_URL, organization_id=organization_id)
+    context_id = f"atomic-checkpoint-{uuid.uuid4()}"
+    try:
+        record = workspace.append_context(
+            actor_id="agent-a",
+            context_type="checkpoint",
+            content={"next": "agent-b resumes"},
+            source="integration-test",
+            context_id=context_id,
+            task_id="task-atomic",
+            idempotency_key="atomic-checkpoint",
+        )
+        events = [
+            event for event in workspace.get_events()
+            if event.action == "context.appended"
+        ]
+        assert len(events) == 1
+        assert events[0].payload["record_id"] == record["record_id"]
+
+        def fail_event_persist():
+            raise RuntimeError("simulated journal insert failure")
+
+        monkeypatch.setattr(workspace, "_save_new_events", fail_event_persist)
+        with pytest.raises(RuntimeError, match="simulated journal insert failure"):
+            workspace.append_context(
+                actor_id="agent-a",
+                context_type="checkpoint",
+                content={"next": "must roll back"},
+                source="integration-test",
+                context_id=f"{context_id}-rollback",
+            )
+        store = ContextStore(workspace._conn)
+        assert store.latest(f"{context_id}-rollback") is None
+        assert not any(
+            event.action == "context.appended"
+            and event.payload.get("context_id") == f"{context_id}-rollback"
+            for event in workspace.get_events()
+        )
+    finally:
+        workspace.close()
+
+    reopened = PostgresPersistentWorkspace(DATABASE_URL, organization_id=organization_id)
+    try:
+        store = ContextStore(reopened._conn)
+        assert store.latest(context_id)["content"] == {"next": "agent-b resumes"}
+        events = [
+            event for event in reopened.get_events()
+            if event.action == "context.appended"
+            and event.payload.get("context_id") == context_id
+        ]
+        assert len(events) == 1
+    finally:
+        reopened.close()
