@@ -83,7 +83,7 @@ def handle_hook(event: dict[str, Any], client: Any | None = None) -> str:
             "task_id": task_id,
             "metadata": metadata,
         },
-        context_id=f"claude-code:{session_id}:{fingerprint}",
+        context_id=f"claude-code:{hashlib.sha256(session_id.encode('utf-8')).hexdigest()[:16]}:{fingerprint}",
         task_id=task_id,
         session_id=session_id,
         metadata={"adapter": "claude_code", "event": event_name},
