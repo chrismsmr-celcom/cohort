@@ -154,3 +154,24 @@ class CohortClient:
             "POST", f"/api/tasks/{quote(task_id, safe='')}/claim",
             payload={"agent_id": agent_id, "lease_seconds": lease_seconds},
         )
+    def complete_task(
+        self,
+        task_id: str,
+        agent_id: str,
+        fencing_token: int,
+        result: Any,
+        *,
+        idempotency_key: str,
+    ) -> dict[str, Any]:
+        """Complete a claimed task using its current fencing token."""
+        return self._request(
+            "POST",
+            f"/api/tasks/{quote(task_id, safe='')}/complete",
+            payload={
+                "agent_id": agent_id,
+                "fencing_token": fencing_token,
+                "result": result,
+                "idempotency_key": idempotency_key,
+            },
+        )
+
