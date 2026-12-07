@@ -275,3 +275,83 @@ def test_legacy_mcp_branch_is_migrated_into_shared_registry(tmp_path):
     # are removed so a later startup cannot replay stale copies over REST edits.
     assert service._db.execute("SELECT COUNT(*) AS count FROM mcp_branches").fetchone()["count"] == 0
     service.close()
+
+
+def test_mcp_context_checkpoint_is_journaled_and_survives_restart(tmp_path):
+    db = tmp_path / "mcp-context-journal.db"
+    service = CohortService(db, authenticated_agent_id="agent-a")
+    record = service.append_context(
+        "checkpoint",
+        {"next": "agent-b should run integration tests"},
+        context_id="handoff-task",
+        task_id="handoff-task",
+        idempotency_key="handoff-checkpoint-1",
+    )
+    events = service.get_events()
+    checkpoint_events = [event for event in events if event["action"] == "context.appended"]
+    assert len(checkpoint_events) == 1
+    assert checkpoint_events[0]["payload"]["record_id"] == record["record_id"]
+    service.close()
+
+    restarted = CohortService(db, authenticated_agent_id="agent-b")
+    resumed = restarted.resume_context(task_id="handoff-task")
+    assert resumed["records"][0]["content"]["next"] == "agent-b should run integration tests"
+    assert len([
+        event for event in restarted.workspace.get_events()
+        if event.action == "context.appended"
+    ]) == 1
+    restarted.close()
+
+
+def test_two_independent_agents_transfer_task_with_persisted_resume_context(tmp_path):
+    """Agent A writes; a separate CohortService identity B claims and resumes."""
+    db = tmp_path / "two-agent-handoff.db"
+    agent_a = CohortService(db, authenticated_agent_id="agent-a")
+    agent_b = CohortService(db, authenticated_agent_id="agent-b")
+
+    task = agent_a.create_task(
+        "Finish context continuity",
+        {"acceptance": "run integration tests"},
+    )
+    agent_a.append_context(
+        "project_fact",
+        {"repository": "cohort", "shared_rule": "keep the handoff explicit"},
+        context_id="project-shared",
+        idempotency_key="agent-a-project-fact",
+    )
+    checkpoint = agent_a.append_context(
+        "checkpoint",
+        {
+            "completed": ["public Python SDK", "atomic context journal write"],
+            "next": ["run the end-to-end handoff acceptance test"],
+            "blockers": [],
+        },
+        context_id="cohort-continuity",
+        task_id=task["task_id"],
+        session_id="agent-a-session",
+        idempotency_key="agent-a-handoff-checkpoint",
+    )
+
+    claim = agent_b.claim_task(task["task_id"], "agent-b", lease_seconds=30)
+    assert claim["status"] == "assigned"
+    assert claim["assigned_agent_id"] == "agent-b"
+    bundle = claim["resume_bundle"]
+    received = next(
+        item for item in bundle["records"]
+        if item["context_id"] == "cohort-continuity"
+    )
+    assert {item["context_id"] for item in bundle["records"]} == {
+        "project-shared", "cohort-continuity"
+    }
+    assert received["content"]["completed"] == [
+        "public Python SDK", "atomic context journal write"
+    ]
+    assert received["content"]["next"] == [
+        "run the end-to-end handoff acceptance test"
+    ]
+    assert received["actor_id"] == "agent-a"
+    assert received["task_id"] == task["task_id"]
+    assert checkpoint["record_id"]
+
+    agent_a.close()
+    agent_b.close()
