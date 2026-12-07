@@ -21,6 +21,12 @@ The adapter does not read transcript files, capture prompts, or persist tool arg
 
 This integration is an initial beta adapter; test it against the installed Claude Code version and your Cohort deployment before relying on it for critical handoffs.
 
+## OpenAI Codex
+
+A dedicated Codex MCP setup guide is available in [integrations/codex](../integrations/codex/README.md). It documents the hosted Streamable HTTP endpoint, bearer-token environment configuration, task/checkpoint handoff workflow, and the boundary between MCP coordination and Codex's own execution controls.
+
+The guide also includes an example `AGENTS.md` coordination policy. It is not installed automatically; copy or adapt it into a trusted project when desired. Cohort does not automatically capture Codex conversations or tool activity.
+
 ## MCP-compatible agent clients
 
 The following projects are shown as examples of agent environments with MCP support. Client support and configuration syntax can change between releases; consult each project's current documentation.
