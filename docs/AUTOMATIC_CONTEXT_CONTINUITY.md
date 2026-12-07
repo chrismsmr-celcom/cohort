@@ -1,6 +1,6 @@
 # Automatic Context Continuity — Architecture Proposal
 
-**Status:** Proposed; implementation not yet shipped  
+**Status:** Partially implemented; persistent context records, REST/MCP access, redaction, and deterministic resume bundles are in the current implementation. Automatic capture from private client conversations and native client adapters remain unshipped.  
 **Branch:** `feat/automatic-context-continuity`  
 **Product goal:** Make Cohort the persistent shared context layer that lets compatible agents resume work without a human maintaining a root-level Markdown file.
 
@@ -127,10 +127,17 @@ Each adapter must declare its capture capabilities: session start/end, task star
 Map existing models, persistence, events, API auth and MCP tools. Finalize schema and migration strategy. Identify which current primitives are truly shared across REST and MCP deployments.
 
 ### Phase B — Persistent context core
-Add storage, revisions, provenance, deterministic search, checkpoint and resume-bundle services. Cover SQLite and PostgreSQL.
+- [x] Add storage, revisions, provenance, expiry and idempotency.
+- [x] Expose REST and MCP context append/list/get operations.
+- [x] Add deterministic, bounded resume bundles.
+- [ ] Add first-class checkpoint/handoff write contracts and atomic event-journal integration.
+- [ ] Expand resume retrieval beyond the latest bounded context records, with explicit completeness metadata.
+- [ ] Cover the complete resume flow on SQLite and PostgreSQL.
 
 ### Phase C — Interfaces and generic MCP
-Expose the same operations through SDK, REST and MCP. Add a generic bootstrap/checkpoint example.
+- [x] Expose context operations through REST and MCP.
+- [x] Attach a resume bundle to MCP task claims, combining workspace-wide context with task-specific records.
+- [ ] Add public Python SDK helpers and a generic bootstrap/checkpoint example.
 
 ### Phase D — Native adapters
 Implement one client adapter at a time, starting with the client whose lifecycle hooks are verified and most useful. Validate actual capture rather than documentation-only claims.
