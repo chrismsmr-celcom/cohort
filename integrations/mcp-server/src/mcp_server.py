@@ -738,7 +738,7 @@ class CohortService:
         if not actor_id:
             raise MCPAuthorizationError("An authenticated agent identity is required to write context")
         with self._lock:
-            return self.contexts.append(
+            return self.workspace.append_context(
                 actor_id=actor_id, context_type=context_type, content=content,
                 source="mcp", context_id=context_id, task_id=task_id,
                 session_id=session_id, metadata=metadata,
