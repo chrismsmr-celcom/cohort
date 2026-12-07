@@ -313,6 +313,12 @@ def test_two_independent_agents_transfer_task_with_persisted_resume_context(tmp_
         "Finish context continuity",
         {"acceptance": "run integration tests"},
     )
+    agent_a.append_context(
+        "project_fact",
+        {"repository": "cohort", "shared_rule": "keep the handoff explicit"},
+        context_id="project-shared",
+        idempotency_key="agent-a-project-fact",
+    )
     checkpoint = agent_a.append_context(
         "checkpoint",
         {
@@ -334,6 +340,9 @@ def test_two_independent_agents_transfer_task_with_persisted_resume_context(tmp_
         item for item in bundle["records"]
         if item["context_id"] == "cohort-continuity"
     )
+    assert {item["context_id"] for item in bundle["records"]} == {
+        "project-shared", "cohort-continuity"
+    }
     assert received["content"]["completed"] == [
         "public Python SDK", "atomic context journal write"
     ]
