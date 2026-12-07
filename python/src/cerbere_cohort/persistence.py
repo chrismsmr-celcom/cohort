@@ -230,6 +230,65 @@ class PersistentWorkspace:
 
         return self._mutate(run_once)
 
+    def append_context(
+        self,
+        *,
+        actor_id: str,
+        context_type: str,
+        content: Any,
+        source: str,
+        context_id: str | None = None,
+        task_id: str | None = None,
+        session_id: str | None = None,
+        metadata: dict[str, Any] | None = None,
+        idempotency_key: str | None = None,
+        expires_at: float | None = None,
+    ) -> dict[str, Any]:
+        """Persist a context revision and its journal event in one transaction."""
+        from .context import ContextStore
+
+        # Schema setup may commit, so construct the store before _mutate opens
+        # the transaction that must contain both the context row and event.
+        store = ContextStore(self._conn)
+
+        def operation():
+            record = store.append(
+                actor_id=actor_id,
+                context_type=context_type,
+                content=content,
+                source=source,
+                context_id=context_id,
+                task_id=task_id,
+                session_id=session_id,
+                metadata=metadata,
+                idempotency_key=idempotency_key,
+                expires_at=expires_at,
+                transactional=False,
+            )
+            already_journaled = any(
+                event.action == "context.appended"
+                and event.payload.get("record_id") == record["record_id"]
+                for event in self._workspace.get_events()
+            )
+            if not already_journaled:
+                self._workspace._events.append(CerbereCohortEvent(
+                    agent_id=actor_id,
+                    action="context.appended",
+                    payload={
+                        "record_id": record["record_id"],
+                        "context_id": record["context_id"],
+                        "revision": record["revision"],
+                        "content_hash": record["content_hash"],
+                        "context_type": record["context_type"],
+                        "source": source,
+                        "task_id": task_id,
+                        "session_id": session_id,
+                    },
+                ))
+            return record
+
+        return self._mutate(operation)
+
     def seed(self, data: Dict[str, Any], agent_id: str = "system") -> Snapshot:
         """Initialise l'état par un commit journalisé et persisté."""
         return self._mutate(lambda: self._workspace.seed(data, agent_id))
