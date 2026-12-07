@@ -1,11 +1,11 @@
 """Hosted two-agent Cohort handoff smoke test.
 
-Create two agent credentials in the Cohort workspace first:
-  agent_id=agent-a, scopes=workspace:read,workspace:write
-  agent_id=agent-b, scopes=workspace:read,workspace:write
+Create two agent credentials in the Cohort dashboard first, named agent-a and agent-b.
+Copy each generated Agent ID as well as its one-time token. Grant workspace:read
+and workspace:write to both credentials.
 
-Then set COHORT_ORGANIZATION_ID, COHORT_AGENT_A_TOKEN and
-COHORT_AGENT_B_TOKEN in the environment and run:
+Then set COHORT_ORGANIZATION_ID, COHORT_AGENT_A_ID, COHORT_AGENT_A_TOKEN,
+COHORT_AGENT_B_ID and COHORT_AGENT_B_TOKEN in the environment and run:
   python examples/hosted_two_agent_handoff.py
 
 The credentials are read from environment variables and are never printed.
@@ -30,6 +30,8 @@ def main() -> None:
         "COHORT_API_URL", "https://cohort-api-hoce.onrender.com"
     ).strip()
     organization_id = required("COHORT_ORGANIZATION_ID")
+    agent_a_id = required("COHORT_AGENT_A_ID")
+    agent_b_id = required("COHORT_AGENT_B_ID")
     token_a = required("COHORT_AGENT_A_TOKEN")
     token_b = required("COHORT_AGENT_B_TOKEN")
 
@@ -73,7 +75,7 @@ def main() -> None:
         idempotency_key=f"hosted-handoff-unrelated-{run_id}",
     )
 
-    claim = agent_b.claim_task(task_id, "agent-b", lease_seconds=120)
+    claim = agent_b.claim_task(task_id, agent_b_id, lease_seconds=120)
     if claim.get("status") != "assigned" or claim.get("assigned_agent_id") != "agent-b":
         raise AssertionError(f"Unexpected task claim result: {claim}")
 
@@ -90,9 +92,9 @@ def main() -> None:
         raise AssertionError("Resume bundle leaked context from an unrelated task")
 
     checkpoint = by_id[task_context_id]
-    if checkpoint.get("actor_id") != "agent-a":
+    if checkpoint.get("actor_id") != agent_a_id:
         raise AssertionError(
-            f"Checkpoint provenance mismatch: expected agent-a, got {checkpoint.get('actor_id')}"
+            f"Checkpoint provenance mismatch: expected {agent_a_id}, got {checkpoint.get('actor_id')}"
         )
     if checkpoint.get("content", {}).get("next") != [
         "agent-b verifies the checkpoint and completes the task"
@@ -101,9 +103,9 @@ def main() -> None:
 
     completed = agent_b.complete_task(
         task_id,
-        "agent-b",
+        agent_b_id,
         claim["fencing_token"],
-        {"handoff_verified": True, "source_agent": "agent-a", "run_id": run_id},
+        {"handoff_verified": True, "source_agent": agent_a_id, "run_id": run_id},
         idempotency_key=f"hosted-handoff-complete-{run_id}",
     )
     if completed.get("status") != "completed":
