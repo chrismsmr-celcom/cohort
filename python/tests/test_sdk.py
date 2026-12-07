@@ -77,3 +77,23 @@ def test_http_errors_are_exposed_as_typed_api_errors():
             assert exc.detail["code"] == "idempotency_key_reused"
         else:
             raise AssertionError("Expected CohortAPIError")
+
+
+def test_complete_task_sends_fencing_token_and_idempotency_key():
+    client = CohortClient("https://cohort.example", "agent-token", organization_id="org-1")
+    with patch("cerbere_cohort.sdk.urlopen", return_value=FakeResponse({"status": "completed"})) as call:
+        result = client.complete_task(
+            "task-1", "agent-b", 7, {"verified": True},
+            idempotency_key="complete-task-1",
+        )
+
+    request = call.call_args.args[0]
+    assert request.full_url == "https://cohort.example/api/tasks/task-1/complete"
+    assert request.get_header("Authorization") == "Bearer agent-token"
+    assert json.loads(request.data) == {
+        "agent_id": "agent-b",
+        "fencing_token": 7,
+        "result": {"verified": True},
+        "idempotency_key": "complete-task-1",
+    }
+    assert result["status"] == "completed"

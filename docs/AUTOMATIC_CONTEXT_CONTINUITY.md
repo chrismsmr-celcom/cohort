@@ -1,7 +1,7 @@
 # Automatic Context Continuity — Architecture Proposal
 
-**Status:** In progress; persistent context, resume bundles, task-claim bundles, and the public Python SDK are implemented. Atomic journal integration is under validation.  
-**Branch:** `feat/automatic-context-continuity`  
+**Status:** Core implementation and CI validation complete. Both REST and MCP services are deployed with the merged SDK and atomic checkpoint support. Hosted two-agent verification is the remaining acceptance step.  
+**Current branch:** `feat/hosted-two-agent-handoff-example`  
 **Product goal:** Make Cohort the persistent shared context layer that lets compatible agents resume work without a human maintaining a root-level Markdown file.
 
 ## 1. Product contract
@@ -122,6 +122,19 @@ Both REST and MCP task-claim operations attach the same bounded resume bundle to
 
 The cross-agent acceptance test creates two independent MCP service instances with distinct authenticated agent identities against one shared database. Agent A creates a task and writes project/task context; Agent B claims the task and must receive A's checkpoint and provenance in the claim response. This validates service-level handoff, not hidden conversation capture or a production deployment test.
 
+### Hosted two-agent acceptance test
+
+The REST API is deployed at `https://cohort-api-hoce.onrender.com`; the MCP endpoint is `https://cerbere-cohort.onrender.com/mcp`. Both Render services are running the merge commit for PR #118.
+
+Run `examples/hosted_two_agent_handoff.py` with two distinct credentials from the same organization. The script verifies:
+- agent A creates a task and writes project-wide plus task-specific context;
+- agent B, authenticated with its own credential, claims the task and receives the resume bundle;
+- the checkpoint retains `agent-a` provenance;
+- unrelated task context is excluded;
+- agent B completes the task with its returned fencing token.
+
+The smoke test requires `COHORT_ORGANIZATION_ID`, both generated agent IDs, and both agent tokens. It does not print credentials. The test is not marked complete until it has been run against the hosted API with two active credentials.
+
 ## 7. Client capture strategy
 
 Use adapters, not assumptions that all clients expose the same lifecycle API.
@@ -158,10 +171,10 @@ Each adapter must declare its capture capabilities: session start/end, task star
 Map existing models, persistence, events, API auth and MCP tools. Finalize schema and migration strategy. Identify which current primitives are truly shared across REST and MCP deployments.
 
 ### Phase B — Persistent context core
-Storage, revisions, provenance, redaction, deterministic resume bundles, and SQLite/PostgreSQL tenant isolation are implemented. Atomic context-plus-journal persistence is now being added and must pass rollback and PostgreSQL integration tests.
+Storage, revisions, provenance, redaction, deterministic resume bundles, SQLite/PostgreSQL tenant isolation, and atomic context-plus-journal persistence are implemented and passed CI #642.
 
 ### Phase C — Interfaces and generic MCP
-REST, MCP, task-claim resume bundles, and the public Python SDK are implemented. Remaining work: validate atomic writes across both persistence backends and publish a real two-agent handoff example.
+REST, MCP, task-claim resume bundles, and the public Python SDK are implemented. SQLite/PostgreSQL atomicity and the independent-agent service handoff passed CI #642. A hosted two-agent smoke test and runbook are now available; the hosted run itself still requires two active workspace credentials.
 
 ### Phase D — Native adapters
 Implement one client adapter at a time, starting with the client whose lifecycle hooks are verified and most useful. Validate actual capture rather than documentation-only claims.
