@@ -845,9 +845,7 @@ def resume_context(
 ):
     try:
         with _lock:
-            records = _context_store().list_recent(
-                limit=200, task_id=task_id, session_id=session_id
-            )
+            records = _context_store().list_recent(limit=200)
             return build_resume_bundle(
                 records, task_id=task_id, session_id=session_id, limit=limit
             )
@@ -921,7 +919,14 @@ def claim_task(
 ):
     _require_agent_identity(context, body.agent_id)
     with _lock:
-        return _task_call(lambda: _task_coordinator().claim(task_id, body.agent_id, body.lease_seconds))
+        claimed = _task_call(
+            lambda: _task_coordinator().claim(task_id, body.agent_id, body.lease_seconds)
+        )
+        records = _context_store().list_recent(limit=200)
+        claimed["resume_bundle"] = build_resume_bundle(
+            records, task_id=task_id, limit=20
+        )
+        return claimed
 
 
 @app.post("/api/tasks/{task_id}/start")
