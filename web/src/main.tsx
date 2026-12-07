@@ -7,16 +7,16 @@ import App from "./App";
 import LandingPage from "./LandingPage";
 import ErrorBoundary from "./ErrorBoundary";
 import InfoPage from "./InfoPage";
+import DocsPage from "./DocsPage";
 
-// Apply the saved theme before first paint so the sign-in screen matches too.
 try {
   const saved = localStorage.getItem("cohort-theme");
-  // Dark by default, like the public site; the toggle still lets people switch.
   document.documentElement.dataset.theme = saved === "light" ? "light" : "dark";
 } catch { document.documentElement.dataset.theme = "light"; }
 
 const path = window.location.pathname;
 const Page = path === "/" ? LandingPage
+  : path === "/docs" ? DocsPage
   : path === "/terms" ? () => <InfoPage kind="terms" />
   : path === "/privacy" ? () => <InfoPage kind="privacy" />
   : path === "/blog" ? () => <InfoPage kind="blog" />
