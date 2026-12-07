@@ -275,3 +275,34 @@ def test_legacy_mcp_branch_is_migrated_into_shared_registry(tmp_path):
     # are removed so a later startup cannot replay stale copies over REST edits.
     assert service._db.execute("SELECT COUNT(*) AS count FROM mcp_branches").fetchone()["count"] == 0
     service.close()
+
+
+
+def test_task_claim_includes_shared_and_task_specific_resume_context(tmp_path):
+    service = CohortService(
+        tmp_path / "task-resume.db",
+        authenticated_agent_id="agent-b",
+        require_leases=True,
+    )
+    task = service.create_task("Continue API integration", {"component": "context"})
+    service.append_context(
+        "project_fact", {"repository": "cohort"}, context_id="project"
+    )
+    service.append_context(
+        "checkpoint", {"next": "add handoff test"},
+        context_id="task-checkpoint", task_id=task["task_id"],
+    )
+    service.append_context(
+        "checkpoint", {"private_to": "other-task"},
+        context_id="other-task-checkpoint", task_id="different-task",
+    )
+
+    claimed = service.claim_task(task["task_id"], "agent-b", lease_seconds=30)
+
+    assert claimed["status"] == "assigned"
+    bundle = claimed["resume_bundle"]
+    assert bundle["schema_version"] == "cohort.resume.v1"
+    context_ids = {record["context_id"] for record in bundle["records"]}
+    assert context_ids == {"project", "task-checkpoint"}
+    assert bundle["filters"]["task_id"] == task["task_id"]
+    service.close()
