@@ -136,7 +136,7 @@ Map existing models, persistence, events, API auth and MCP tools. Finalize schem
 
 ### Phase C — Interfaces and generic MCP
 - [x] Expose context operations through REST and MCP.
-- [x] Attach a resume bundle to MCP task claims, combining workspace-wide context with task-specific records.
+- [x] Attach a resume bundle to REST and MCP task claims, combining workspace-wide context with task-specific records.
 - [ ] Add public Python SDK helpers and a generic bootstrap/checkpoint example.
 
 ### Phase D — Native adapters
