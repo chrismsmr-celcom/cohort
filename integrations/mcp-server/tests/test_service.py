@@ -301,3 +301,48 @@ def test_mcp_context_checkpoint_is_journaled_and_survives_restart(tmp_path):
         if event.action == "context.appended"
     ]) == 1
     restarted.close()
+
+
+def test_two_independent_agents_transfer_task_with_persisted_resume_context(tmp_path):
+    """Agent A writes; a separate CohortService identity B claims and resumes."""
+    db = tmp_path / "two-agent-handoff.db"
+    agent_a = CohortService(db, authenticated_agent_id="agent-a")
+    agent_b = CohortService(db, authenticated_agent_id="agent-b")
+
+    task = agent_a.create_task(
+        "Finish context continuity",
+        {"acceptance": "run integration tests"},
+    )
+    checkpoint = agent_a.append_context(
+        "checkpoint",
+        {
+            "completed": ["public Python SDK", "atomic context journal write"],
+            "next": ["run the end-to-end handoff acceptance test"],
+            "blockers": [],
+        },
+        context_id="cohort-continuity",
+        task_id=task["task_id"],
+        session_id="agent-a-session",
+        idempotency_key="agent-a-handoff-checkpoint",
+    )
+
+    claim = agent_b.claim_task(task["task_id"], "agent-b", lease_seconds=30)
+    assert claim["status"] == "assigned"
+    assert claim["assigned_agent_id"] == "agent-b"
+    bundle = claim["resume_bundle"]
+    received = next(
+        item for item in bundle["records"]
+        if item["context_id"] == "cohort-continuity"
+    )
+    assert received["content"]["completed"] == [
+        "public Python SDK", "atomic context journal write"
+    ]
+    assert received["content"]["next"] == [
+        "run the end-to-end handoff acceptance test"
+    ]
+    assert received["actor_id"] == "agent-a"
+    assert received["task_id"] == task["task_id"]
+    assert checkpoint["record_id"]
+
+    agent_a.close()
+    agent_b.close()
