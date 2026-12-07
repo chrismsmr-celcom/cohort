@@ -133,7 +133,7 @@ Run `examples/hosted_two_agent_handoff.py` with two distinct credentials from th
 - unrelated task context is excluded;
 - agent B completes the task with its returned fencing token.
 
-The smoke test requires `COHORT_ORGANIZATION_ID`, `COHORT_AGENT_A_TOKEN`, and `COHORT_AGENT_B_TOKEN`. It does not print credentials. The test is not marked complete until it has been run against the hosted API with two active credentials.
+The smoke test requires `COHORT_ORGANIZATION_ID`, both generated agent IDs, and both agent tokens. It does not print credentials. The test is not marked complete until it has been run against the hosted API with two active credentials.
 
 ## 7. Client capture strategy
 
@@ -171,10 +171,10 @@ Each adapter must declare its capture capabilities: session start/end, task star
 Map existing models, persistence, events, API auth and MCP tools. Finalize schema and migration strategy. Identify which current primitives are truly shared across REST and MCP deployments.
 
 ### Phase B — Persistent context core
-Storage, revisions, provenance, redaction, deterministic resume bundles, and SQLite/PostgreSQL tenant isolation are implemented. Atomic context-plus-journal persistence is now being added and must pass rollback and PostgreSQL integration tests.
+Storage, revisions, provenance, redaction, deterministic resume bundles, SQLite/PostgreSQL tenant isolation, and atomic context-plus-journal persistence are implemented and passed CI #642.
 
 ### Phase C — Interfaces and generic MCP
-REST, MCP, task-claim resume bundles, and the public Python SDK are implemented. Remaining work: validate atomic writes across both persistence backends and publish a real two-agent handoff example.
+REST, MCP, task-claim resume bundles, and the public Python SDK are implemented. SQLite/PostgreSQL atomicity and the independent-agent service handoff passed CI #642. A hosted two-agent smoke test and runbook are now available; the hosted run itself still requires two active workspace credentials.
 
 ### Phase D — Native adapters
 Implement one client adapter at a time, starting with the client whose lifecycle hooks are verified and most useful. Validate actual capture rather than documentation-only claims.
