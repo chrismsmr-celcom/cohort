@@ -1,7 +1,7 @@
 # Automatic Context Continuity — Architecture Proposal
 
-**Status:** In progress; persistent context, resume bundles, task-claim bundles, and the public Python SDK are implemented. Atomic journal integration is under validation.  
-**Branch:** `feat/automatic-context-continuity`  
+**Status:** Core implementation and CI validation complete. Both REST and MCP services are deployed with the merged SDK and atomic checkpoint support. Hosted two-agent verification is the remaining acceptance step.  
+**Current branch:** `feat/hosted-two-agent-handoff-example`  
 **Product goal:** Make Cohort the persistent shared context layer that lets compatible agents resume work without a human maintaining a root-level Markdown file.
 
 ## 1. Product contract
@@ -121,6 +121,19 @@ This is explicit capture. It does not read hidden Claude Code, Codex, Cursor, or
 Both REST and MCP task-claim operations attach the same bounded resume bundle to the claim response. The bundle includes workspace-wide records and records scoped to the claimed task, while excluding records belonging to other tasks. Context writes also append a `context.appended` event in the same database transaction; a failed journal write must roll back the context row.
 
 The cross-agent acceptance test creates two independent MCP service instances with distinct authenticated agent identities against one shared database. Agent A creates a task and writes project/task context; Agent B claims the task and must receive A's checkpoint and provenance in the claim response. This validates service-level handoff, not hidden conversation capture or a production deployment test.
+
+### Hosted two-agent acceptance test
+
+The REST API is deployed at `https://cohort-api-hoce.onrender.com`; the MCP endpoint is `https://cerbere-cohort.onrender.com/mcp`. Both Render services are running the merge commit for PR #118.
+
+Run `examples/hosted_two_agent_handoff.py` with two distinct credentials from the same organization. The script verifies:
+- agent A creates a task and writes project-wide plus task-specific context;
+- agent B, authenticated with its own credential, claims the task and receives the resume bundle;
+- the checkpoint retains `agent-a` provenance;
+- unrelated task context is excluded;
+- agent B completes the task with its returned fencing token.
+
+The smoke test requires `COHORT_ORGANIZATION_ID`, `COHORT_AGENT_A_TOKEN`, and `COHORT_AGENT_B_TOKEN`. It does not print credentials. The test is not marked complete until it has been run against the hosted API with two active credentials.
 
 ## 7. Client capture strategy
 
