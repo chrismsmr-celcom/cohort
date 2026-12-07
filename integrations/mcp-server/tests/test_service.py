@@ -275,3 +275,29 @@ def test_legacy_mcp_branch_is_migrated_into_shared_registry(tmp_path):
     # are removed so a later startup cannot replay stale copies over REST edits.
     assert service._db.execute("SELECT COUNT(*) AS count FROM mcp_branches").fetchone()["count"] == 0
     service.close()
+
+
+def test_mcp_context_checkpoint_is_journaled_and_survives_restart(tmp_path):
+    db = tmp_path / "mcp-context-journal.db"
+    service = CohortService(db, authenticated_agent_id="agent-a")
+    record = service.append_context(
+        "checkpoint",
+        {"next": "agent-b should run integration tests"},
+        context_id="handoff-task",
+        task_id="handoff-task",
+        idempotency_key="handoff-checkpoint-1",
+    )
+    events = service.get_events()
+    checkpoint_events = [event for event in events if event["action"] == "context.appended"]
+    assert len(checkpoint_events) == 1
+    assert checkpoint_events[0]["payload"]["record_id"] == record["record_id"]
+    service.close()
+
+    restarted = CohortService(db, authenticated_agent_id="agent-b")
+    resumed = restarted.resume_context(task_id="handoff-task")
+    assert resumed["records"][0]["content"]["next"] == "agent-b should run integration tests"
+    assert len([
+        event for event in restarted.get_events()
+        if event["action"] == "context.appended"
+    ]) == 1
+    restarted.close()
