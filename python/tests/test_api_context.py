@@ -22,6 +22,9 @@ def test_rest_context_write_uses_authenticated_actor_and_transport_source(tmp_pa
     assert result["actor_id"] == "agent-api"
     assert result["source"] == "rest"
     assert result["revision"] == 1
+    journal = [event for event in workspace.get_events() if event.action == "context.appended"]
+    assert len(journal) == 1
+    assert journal[0].payload["record_id"] == result["record_id"]
     workspace.close()
 
 
