@@ -845,9 +845,7 @@ def resume_context(
 ):
     try:
         with _lock:
-            records = _context_store().list_recent(
-                limit=200, task_id=task_id, session_id=session_id
-            )
+            records = _context_store().list_recent(limit=200)
             return build_resume_bundle(
                 records, task_id=task_id, session_id=session_id, limit=limit
             )
