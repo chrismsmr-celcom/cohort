@@ -13,6 +13,14 @@ The logos in the project README identify agent projects and clients that may be 
 | **REST API** | HTTP endpoints for workspace state, branches, tasks, leases, credentials, and events. | Custom agents, backend services, and frontend applications. |
 | **Python package** | Direct access to the coordination primitives from Python. | Python agents and application code. |
 
+## Claude Code lifecycle hooks
+
+A first-party hook adapter is available in [integrations/claude-code](../integrations/claude-code/README.md). It uses Claude Code's documented `SessionStart`, `PostToolUse`, `Stop`, and `SessionEnd` events to persist allowlisted lifecycle metadata and inject a bounded Cohort resume bundle when a session starts.
+
+The adapter does not read transcript files, capture prompts, or persist tool arguments/results. Capturing the final assistant message is opt-in. See the adapter guide for installation, environment variables, Windows configuration, and privacy boundaries.
+
+This integration is an initial beta adapter; test it against the installed Claude Code version and your Cohort deployment before relying on it for critical handoffs.
+
 ## MCP-compatible agent clients
 
 The following projects are shown as examples of agent environments with MCP support. Client support and configuration syntax can change between releases; consult each project's current documentation.
