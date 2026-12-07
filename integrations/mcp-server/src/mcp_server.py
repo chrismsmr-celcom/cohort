@@ -667,7 +667,12 @@ class CohortService:
         self._require_scope('workspace:write')
         self._assert_agent(agent_id)
         with self._lock:
-            return self._task_coordinator().claim(task_id, agent_id, lease_seconds)
+            claimed = self._task_coordinator().claim(task_id, agent_id, lease_seconds)
+            records = self.contexts.list_recent(limit=200)
+            claimed["resume_bundle"] = build_resume_bundle(
+                records, task_id=task_id, limit=20
+            )
+            return claimed
 
     def start_task(self, task_id: str, agent_id: str, fencing_token: int):
         self._require_scope('workspace:write')
@@ -764,9 +769,7 @@ class CohortService:
     ) -> dict[str, Any]:
         self._require_scope('workspace:read')
         with self._lock:
-            records = self.contexts.list_recent(
-                limit=200, task_id=task_id, session_id=session_id
-            )
+            records = self.contexts.list_recent(limit=200)
             return build_resume_bundle(
                 records, task_id=task_id, session_id=session_id, limit=limit
             )
