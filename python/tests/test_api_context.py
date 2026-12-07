@@ -66,16 +66,22 @@ def test_rest_resume_returns_latest_context_revision_for_authenticated_reader(tm
         context_type="checkpoint", content={"next": "write tests"}, source="mcp",
         task_id="task-1",
     )
+    store.append(
+        actor_id="agent-c", context_id="unrelated-task",
+        context_type="checkpoint", content={"next": "unrelated"}, source="mcp",
+        task_id="task-2",
+    )
 
     result = api.resume_context(
         limit=10,
-        task_id=None,
+        task_id="task-1",
         session_id=None,
         context={"principal_type": "user", "user_id": "user-1"},
     )
 
     assert result["schema_version"] == "cohort.resume.v1"
     assert result["count"] == 2
+    assert {item["context_id"] for item in result["records"]} == {"project", "task"}
     project = next(item for item in result["records"] if item["context_id"] == "project")
     assert project["revision"] == 2
     assert project["content"]["status"] == "active"
