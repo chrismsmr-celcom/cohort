@@ -18,6 +18,12 @@ def build_resume_bundle(
 
     latest_by_context: dict[str, dict[str, Any]] = {}
     for record in records:
+        # Workspace-wide context is shared into every task/session resume pack.
+        # Context explicitly attached to another task or session is excluded.
+        if task_id is not None and record.get("task_id") not in (None, task_id):
+            continue
+        if session_id is not None and record.get("session_id") not in (None, session_id):
+            continue
         context_id = record.get("context_id")
         if not isinstance(context_id, str) or not context_id:
             continue
