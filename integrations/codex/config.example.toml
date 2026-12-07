@@ -1,0 +1,9 @@
+# Merge this server entry into ~/.codex/config.toml.
+# Set COHORT_AGENT_TOKEN in the environment that launches Codex.
+experimental_use_rmcp_client = true
+
+[mcp_servers.cohort]
+url = "https://cerbere-cohort.onrender.com/mcp"
+bearer_token_env_var = "COHORT_AGENT_TOKEN"
+startup_timeout_sec = 20
+tool_timeout_sec = 60
