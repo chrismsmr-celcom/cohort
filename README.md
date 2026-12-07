@@ -173,7 +173,7 @@ The public REST API is deployed at `https://cohort-api-hoce.onrender.com`. To ve
 - `agent-a`: `workspace:read`, `workspace:write`
 - `agent-b`: `workspace:read`, `workspace:write`
 
-Set `COHORT_ORGANIZATION_ID`, `COHORT_AGENT_A_TOKEN`, and `COHORT_AGENT_B_TOKEN` in your local environment. Then run:
+Set `COHORT_ORGANIZATION_ID`, both generated agent IDs, and both agent tokens in your local environment. Then run:
 
 ```bash
 python -m pip install -e ./python
