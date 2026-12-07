@@ -132,7 +132,6 @@ def authenticate_oauth_mcp_token(token: str) -> dict[str, Any]:
     except Exception as exc:
         # Log the validation stage and exception reason, never the bearer token
         # or the decoded claims. This makes OAuth 401s diagnosable in Render.
-        import logging
         reason = " ".join(str(exc).split())[:400] or "(no exception message)"
         logging.getLogger(__name__).warning(
             "Cohort MCP OAuth authentication rejected: stage=%s exception=%s reason=%s",
