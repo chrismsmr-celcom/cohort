@@ -162,6 +162,7 @@ the configured organization.
 | `context_append` | Append a versioned context record as the authenticated agent |
 | `context_list` | List recent shared context, optionally filtered by task or session |
 | `context_get` | Read the latest revision of a context record |
+| `context_resume` | Build a bounded resume bundle; task claims include relevant project and task context |
 
 ### Recommended agent workflow
 
