@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Cable, Activity, Building2, ClipboardList, ChevronsUpDown, Database, Gauge, GitBranch, LayoutDashboard, Lightbulb, LogOut, Lock, Moon, PanelLeft, ScrollText, Settings, Sparkles, Sun } from "lucide-react";
+import { Cable, Activity, Building2, ClipboardList, ChevronsUpDown, Database, Gauge, GitBranch, LayoutDashboard, Lightbulb, LogOut, Lock, PanelLeft, ScrollText, Settings, Sparkles } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Tab } from "../lib/types";
 import type { CohortWorkspace } from "../auth";
@@ -55,14 +55,23 @@ export default function Sidebar(props: {
         {item("advisor", "Advisor", <Lightbulb size={18} />)}
         {item("coordination", "Coordination", <Activity size={18} />)}
         {item("settings", "Setting", <Settings size={18} />)}
-      </nav>
-      <div className="side-foot">
+        <div className="nav-group">More</div>
         <button className="cerbere-btn" onClick={props.onCerbere} title="Cerbère AG security">
           <img src={cerbereIcon} alt="" />
           <span className="lbl"><span>Cerbère AG</span><small>Security summary</small></span>
           {props.blocked ? <span className="count lbl">{props.blocked}</span> : null}
         </button>
         <button className="nav-item" onClick={props.onPlans} title="Update plan"><Sparkles size={18} /><span className="lbl">Update Plan</span></button>
+        <div className="pop-wrap" ref={modePop.ref}>
+          <button className="nav-item" onClick={() => modePop.setOpen(!modePop.open)} aria-haspopup="menu" aria-expanded={modePop.open} title="Sidebar control"><PanelLeft size={18} /><span className="lbl">Sidebar control</span></button>
+          {modePop.open && <div className="popover" role="menu" aria-label="Sidebar mode">
+            {MODES.map((m) => <button key={m.id} role="menuitemradio" aria-checked={mode === m.id} onClick={() => { props.onMode(m.id); modePop.setOpen(false); }}>
+              <span style={{ width: 16, color: "var(--accent)" }}>{mode === m.id ? "●" : "○"}</span><span><strong style={{ fontWeight: 600 }}>{m.label}</strong><span className="opt-d">{m.hint}</span></span>
+            </button>)}
+          </div>}
+        </div>
+      </nav>
+      <div className="side-foot">
         <div className="pop-wrap" ref={accountPop.ref}>
           <button className="account" onClick={() => accountPop.setOpen(!accountPop.open)} aria-haspopup="menu" aria-expanded={accountPop.open} title={props.userEmail || "Local mode"}>
             <span className="av">{(props.userEmail || "L")[0].toUpperCase()}</span>
@@ -72,17 +81,6 @@ export default function Sidebar(props: {
           {accountPop.open && <div className="popover" role="menu">
             <div className="head"><strong>{props.userEmail || "Local mode"}</strong><span className="opt-d">{props.userEmail ? "Signed in" : "Authentication disabled"}</span></div>
             {props.onSignOut ? <button role="menuitem" onClick={props.onSignOut}><LogOut size={16} />Sign out</button> : <span className="opt-d" style={{ padding: "8px 12px" }}>No session to end in local mode.</span>}
-          </div>}
-        </div>
-        <button className="nav-item" onClick={props.onToggleDark} role="switch" aria-checked={props.dark} title="Toggle dark mode">
-          {props.dark ? <Sun size={18} /> : <Moon size={18} />}<span className="lbl">Dark mode</span><span className="count lbl">{props.dark ? "On" : "Off"}</span>
-        </button>
-        <div className="pop-wrap" ref={modePop.ref}>
-          <button className="nav-item" onClick={() => modePop.setOpen(!modePop.open)} aria-haspopup="menu" aria-expanded={modePop.open} title="Sidebar control"><PanelLeft size={18} /><span className="lbl">Sidebar control</span></button>
-          {modePop.open && <div className="popover" role="menu" aria-label="Sidebar mode">
-            {MODES.map((m) => <button key={m.id} role="menuitemradio" aria-checked={mode === m.id} onClick={() => { props.onMode(m.id); modePop.setOpen(false); }}>
-              <span style={{ width: 16, color: "var(--accent)" }}>{mode === m.id ? "●" : "○"}</span><span><strong style={{ fontWeight: 600 }}>{m.label}</strong><span className="opt-d">{m.hint}</span></span>
-            </button>)}
           </div>}
         </div>
       </div>
