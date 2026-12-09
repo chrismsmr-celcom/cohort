@@ -106,7 +106,7 @@ class MCPAgentAuthMiddleware:
             if _oauth_enabled():
                 metadata_url = os.getenv(
                     "COHORT_MCP_RESOURCE_METADATA_URL",
-                    "https://cerbere-cohort.onrender.com/.well-known/oauth-protected-resource/mcp",
+                    "https://mcp.cohort.cerbereag.site/.well-known/oauth-protected-resource/mcp",
                 ).strip()
                 challenge = (
                     'Bearer realm="cohort", resource_metadata="' + metadata_url + '"'
