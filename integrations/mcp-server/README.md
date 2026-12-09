@@ -110,15 +110,18 @@ system keyring when available. This path does not require a Cohort Agent
 Credential, an environment variable, or manual edits to `config.toml`.
 
 If Cohort is already registered in Vibe with static Bearer authentication,
-remove only that old Cohort entry before adding the OAuth connection:
+test OAuth under a second name first so the working connection remains
+available:
 
 ```powershell
-vibe mcp remove cohort
-vibe mcp add cohort --url https://mcp.cohort.cerbereag.site/mcp --transport streamable-http
+vibe mcp add cohort-oauth --url https://mcp.cohort.cerbereag.site/mcp --transport streamable-http
 ```
 
-Do not remove unrelated MCP servers. If the Vibe version or environment cannot
-complete OAuth, use the legacy static Bearer method below.
+After the OAuth connection is verified, remove the old static Cohort entry if
+you no longer need it. Do not remove unrelated MCP servers.
+
+If the Vibe version or environment cannot complete OAuth, use the legacy static
+Bearer method below.
 
 ### Legacy static Bearer authentication
 
