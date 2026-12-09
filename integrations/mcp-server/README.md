@@ -94,25 +94,48 @@ uses `integrations/mcp-server` as the service root. If Render runs commands
 relative to the service root only, use a root-level build script or configure
 the service root as the repository root and run the install command from there.
 
-### Connect from Mistral Vibe CLI (PowerShell)
+### Connect from Mistral Vibe CLI (recommended: OAuth)
 
-Cohort uses static Bearer authentication; it does not implement OAuth. Do not
-add the URL with `/mcp add <url>`, because that flow starts browser-based OAuth.
-Instead, provide the credential through Vibe's static-auth environment variable:
+Vibe supports OAuth for Streamable HTTP MCP servers. Connect Cohort with one
+command:
+
+```powershell
+vibe mcp add cohort --url https://mcp.cohort.cerbereag.site/mcp --transport streamable-http
+vibe
+```
+
+Vibe starts browser-based sign-in. Sign in to Cohort, approve access, and select
+the workspace the agent should use. Vibe stores OAuth tokens in the operating
+system keyring when available. This path does not require a Cohort Agent
+Credential, an environment variable, or manual edits to `config.toml`.
+
+If Cohort is already registered in Vibe with static Bearer authentication,
+remove only that old Cohort entry before adding the OAuth connection:
+
+```powershell
+vibe mcp remove cohort
+vibe mcp add cohort --url https://mcp.cohort.cerbereag.site/mcp --transport streamable-http
+```
+
+Do not remove unrelated MCP servers. If the Vibe version or environment cannot
+complete OAuth, use the legacy static Bearer method below.
+
+### Legacy static Bearer authentication
+
+Use this only for clients that do not support Cohort's MCP OAuth flow, or for
+headless service-to-service agents:
 
 ```powershell
 $secure = Read-Host "Cohort Agent Credential" -AsSecureString
 $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
 try { $env:COHORT_AGENT_TOKEN = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr) }
-vibe mcp add cohort --url https://cerbere-cohort.onrender.com/mcp --transport streamable-http --api-key-env COHORT_AGENT_TOKEN
+vibe mcp add cohort --url https://mcp.cohort.cerbereag.site/mcp --transport streamable-http --api-key-env COHORT_AGENT_TOKEN
 vibe
 ```
 
-Run these commands in the same PowerShell window. Paste the raw `coh_...`
-credential when prompted; do not include the `Bearer ` prefix. Vibe stores the
-environment-variable name in `~/.vibe/config.toml` and sends
-`Authorization: Bearer <credential>` on MCP HTTP requests. Never put the
-credential itself in `config.toml` or commit it to source control.
+Keep the environment variable in the same process environment that launches
+Vibe. Never put the credential itself in `config.toml`, a URL, browser
+bundle, or source control.
 
 Each HTTP request must include `Authorization: Bearer coh_...`. The middleware
 validates the credential against PostgreSQL on every request, including expiry
@@ -222,7 +245,7 @@ provider-specific header is required.
 {
   "mcpServers": {
     "cohort": {
-      "url": "https://cerbere-cohort.onrender.com/mcp"
+      "url": "https://mcp.cohort.cerbereag.site/mcp"
     }
   }
 }
