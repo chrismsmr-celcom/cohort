@@ -78,7 +78,7 @@ def test_remote_mcp_publishes_rfc9728_protected_resource_metadata(monkeypatch):
     assert _status(messages) == 200
     body = next(message["body"] for message in messages if message["type"] == "http.response.body")
     metadata = __import__("json").loads(body)
-    assert metadata["resource"] == "https://cerbere-cohort.onrender.com/mcp"
+    assert metadata["resource"] == "https://mcp.cohort.cerbereag.site/mcp"
     assert metadata["authorization_servers"] == ["https://project.supabase.co/auth/v1"]
     assert "scopes_supported" not in metadata
     assert observed == []
