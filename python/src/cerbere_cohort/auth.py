@@ -108,7 +108,7 @@ def authenticate_oauth_mcp_token(token: str) -> dict[str, Any]:
 
     supabase_url = _required_env("SUPABASE_URL").rstrip("/")
     resource_url = os.getenv(
-        "COHORT_MCP_RESOURCE_URL", "https://cerbere-cohort.onrender.com/mcp"
+        "COHORT_MCP_RESOURCE_URL", "https://mcp.cohort.cerbereag.site/mcp"
     ).strip()
     validation_stage = "jwks_key_lookup"
     try:
