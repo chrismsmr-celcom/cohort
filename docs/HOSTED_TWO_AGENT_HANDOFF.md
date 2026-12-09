@@ -5,7 +5,7 @@ This is an end-to-end smoke test for the deployed Cohort REST API. It uses two s
 ## Hosted endpoint
 
 - REST API: https://cohort-api-hoce.onrender.com
-- MCP: https://cerbere-cohort.onrender.com/mcp
+- MCP: https://mcp.cohort.cerbereag.site/mcp
 
 The Python SDK smoke test uses the REST API. It does not send credentials to the MCP endpoint.
 
