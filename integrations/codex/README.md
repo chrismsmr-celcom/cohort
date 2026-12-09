@@ -11,7 +11,7 @@ Cohort connects to Codex through its native Model Context Protocol (MCP) client.
 The examples below use the hosted endpoint:
 
 ```text
-https://cerbere-cohort.onrender.com/mcp
+https://mcp.cohort.cerbereag.site/mcp
 ```
 
 ## 1. Create a dedicated agent credential
@@ -28,7 +28,7 @@ Set `COHORT_AGENT_TOKEN` in the environment that launches Codex. Then merge the 
 experimental_use_rmcp_client = true
 
 [mcp_servers.cohort]
-url = "https://cerbere-cohort.onrender.com/mcp"
+url = "https://mcp.cohort.cerbereag.site/mcp"
 bearer_token_env_var = "COHORT_AGENT_TOKEN"
 startup_timeout_sec = 20
 tool_timeout_sec = 60

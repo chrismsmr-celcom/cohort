@@ -20,13 +20,13 @@ type CreatedCredential = AgentCredential & { token: string };
 
 // Keep this fallback aligned with the public Render MCP service. Override it
 // at build time with VITE_MCP_URL when a custom domain is configured.
-const MCP_URL = (import.meta as any).env?.VITE_MCP_URL || "https://cerbere-cohort.onrender.com/mcp";
+const MCP_URL = (import.meta as any).env?.VITE_MCP_URL || "https://mcp.cohort.cerbereag.site/mcp";
 const ALL_SCOPES = ["workspace:read", "workspace:write", "leases:read", "leases:write"];
 
 export default function Gateway({ ctx }: { ctx: Ctx }) {
   const { data } = ctx;
   const toast = useToast();
-  const [snippet, setSnippet] = useState<"oauth" | "mcp" | "vibe" | "http" | "python">("oauth");
+  const [snippet, setSnippet] = useState<"oauth" | "mcp" | "vibe" | "http" | "python">("vibe");
   const [credentials, setCredentials] = useState<AgentCredential[]>([]);
   const [credentialsLoading, setCredentialsLoading] = useState(true);
   const [credentialsError, setCredentialsError] = useState("");
@@ -94,11 +94,8 @@ export default function Gateway({ ctx }: { ctx: Ctx }) {
       "}",
     ].join("\n"),
     vibe: [
-      "# PowerShell — paste the credential when prompted",
-      '$secure = Read-Host "Cohort Agent Credential" -AsSecureString',
-      "$ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)",
-      "try { $env:COHORT_AGENT_TOKEN = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr) }",
-      "vibe mcp add cohort --url " + MCP_URL + " --transport streamable-http --api-key-env COHORT_AGENT_TOKEN",
+      "# Run in PowerShell or your terminal, outside an active Vibe session",
+      "vibe mcp add cohort --url " + MCP_URL + " --transport streamable-http",
       "vibe",
     ].join("\n"),
     http: [
@@ -178,22 +175,22 @@ export default function Gateway({ ctx }: { ctx: Ctx }) {
       <Card className="c8" title="Observed agents" description="Agents seen in workspace events, branches and active leases">
         {!data.loaded ? <TableSkeleton /> : <div className="tbl-wrap"><table><thead><tr><th>Agent</th><th className="num">Events</th><th className="num">Branches</th><th className="num">Leases</th><th className="num">Last activity</th></tr></thead><tbody>
           {rows.map((row) => <tr key={row.id}><td><strong>{row.id}</strong></td><td className="num">{row.events}</td><td className="num">{row.branches}</td><td className="num">{row.leases}</td><td className="num">{row.last ? timeAgo(row.last) : "—"}</td></tr>)}
-          {!rows.length && <tr><td colSpan={5}><Empty icon={<Cable size={20} />} title="No agents connected yet">Create a credential below, then connect an agent using MCP or the REST API.</Empty></td></tr>}
+          {!rows.length && <tr><td colSpan={5}><Empty icon={<Cable size={20} />} title="No agents connected yet">Choose an OAuth connection above. Use a service credential below only for clients that cannot use OAuth.</Empty></td></tr>}
         </tbody></table></div>}
       </Card>
-      <Card className="c4" title="Connect an agent" description="Recommended: MCP OAuth 2.1 discovery. No API key is required for compatible clients." flush={false}>
+      <Card className="c4" title="Connect an agent" description="Start with OAuth. Supported clients sign in through your browser; no agent token is needed." flush={false}>
         <div className="stack">
           <Seg label="Connection type" value={snippet} onChange={setSnippet} options={[{ id: "oauth", label: "MCP OAuth 2.1" }, { id: "mcp", label: "Legacy Bearer" }, { id: "vibe", label: "Mistral Vibe CLI" }, { id: "http", label: "REST API" }, { id: "python", label: "Local Python" }]} />
           <pre className="code">{snippets[snippet]}</pre>
           <button className="btn btn-secondary" onClick={() => void copy(snippets[snippet], "Connection snippet")}><Copy size={14} />Copy snippet</button>
-          {snippet === "oauth" && <p className="muted">Recommended after OAuth is enabled on the Cohort deployment. A compatible MCP client discovers authorization automatically, opens the Cohort consent page, and manages token refresh. Configure only the server URL. Until setup is complete, use Legacy Bearer.</p>}\n          {snippet === "mcp" && <p className="muted">Compatibility mode for clients that cannot complete OAuth. Uses a long-lived Cohort Agent Credential in the Authorization header.</p>}
-          {snippet === "vibe" && <p className="muted">Run these commands in PowerShell, outside an active Vibe session. This registers static Bearer authentication and avoids the browser-based OAuth flow. Keep the same terminal open when launching Vibe.</p>}
+          {snippet === "oauth" && <p className="muted">For OAuth-capable MCP clients, Cohort opens browser sign-in and asks you to approve access to a workspace. No Cohort Agent Credential or environment variable is needed.</p>}\n          {snippet === "mcp" && <p className="muted">Compatibility mode for clients that cannot complete OAuth. Uses a long-lived Cohort Agent Credential in the Authorization header.</p>}
+          {snippet === "vibe" && <p className="muted">Run this in a terminal. Vibe opens browser sign-in; approve the Cohort workspace. OAuth tokens are stored in the OS keyring when available. No Cohort credential, environment variable, or TOML editing is required. If a static server named cohort already exists, use cohort-oauth as the name in the command.</p>}
           {snippet === "http" && <p className="muted">Use the workspace ID shown in Setting. The credential must belong to the agent_id in the request.</p>}
           {snippet === "python" && <p className="muted">This example runs locally in-process. It does not connect to the hosted Cohort API.</p>}
         </div>
       </Card>
 
-      <Card className="c12" title="Agent credentials" description="Credentials authenticate one agent and enforce its workspace and lease scopes." flush={false}>
+      <Card className="c12" title="Advanced: service credentials" description="For headless agents and clients that cannot use interactive OAuth. Most developers should connect above instead." flush={false}>
         <div className="grid">
           <div className="c5 stack">
             <label className="field">Credential name<input value={credentialName} onChange={(event) => setCredentialName(event.target.value)} placeholder="Backend worker" maxLength={120} /></label>

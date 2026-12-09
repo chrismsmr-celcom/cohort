@@ -124,7 +124,7 @@ The cross-agent acceptance test creates two independent MCP service instances wi
 
 ### Hosted two-agent acceptance test
 
-The REST API is deployed at `https://cohort-api-hoce.onrender.com`; the MCP endpoint is `https://cerbere-cohort.onrender.com/mcp`. Both Render services are running the merge commit for PR #118.
+The REST API is deployed at `https://cohort-api-hoce.onrender.com`; the MCP endpoint is `https://mcp.cohort.cerbereag.site/mcp`. Both Render services are running the merge commit for PR #118.
 
 Run `examples/hosted_two_agent_handoff.py` with two distinct credentials from the same organization. The script verifies:
 - agent A creates a task and writes project-wide plus task-specific context;

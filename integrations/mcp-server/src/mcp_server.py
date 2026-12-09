@@ -106,7 +106,7 @@ class MCPAgentAuthMiddleware:
             if _oauth_enabled():
                 metadata_url = os.getenv(
                     "COHORT_MCP_RESOURCE_METADATA_URL",
-                    "https://cerbere-cohort.onrender.com/.well-known/oauth-protected-resource/mcp",
+                    "https://mcp.cohort.cerbereag.site/.well-known/oauth-protected-resource/mcp",
                 ).strip()
                 challenge = (
                     'Bearer realm="cohort", resource_metadata="' + metadata_url + '"'
@@ -151,7 +151,7 @@ class MCPAgentAuthMiddleware:
 
         # Publish RFC 9728 Protected Resource Metadata before authentication.
         resource_url = os.getenv(
-            "COHORT_MCP_RESOURCE_URL", "https://cerbere-cohort.onrender.com/mcp"
+            "COHORT_MCP_RESOURCE_URL", "https://mcp.cohort.cerbereag.site/mcp"
         ).strip()
         resource_origin = resource_url.split("/mcp", 1)[0]
         metadata = {
