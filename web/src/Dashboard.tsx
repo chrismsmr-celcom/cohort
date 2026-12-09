@@ -71,7 +71,7 @@ function Shell({ userEmail, onSignOut, workspaces, activeWorkspace, onWorkspaceC
       openBranches={openBranches.length} conflicts={openBranches.filter((b) => b.conflicting_keys.length).length} blocked={cerbere.status === "ready" ? cerbere.data?.totals.blocked ?? null : null}
       userEmail={userEmail} onSignOut={onSignOut} workspaces={workspaces} activeWorkspace={activeWorkspace} onWorkspaceChange={onWorkspaceChange} onEditOrganization={() => setOrganizationProfileOpen(true)} onCerbere={() => setModal({ kind: "cerbere" })} onPlans={() => setModal({ kind: "plans" })} />
     <div className="main">
-      <Topbar crumb={TABS[tab]} connected={data.connected} loaded={data.loaded} onSearch={() => setModal({ kind: "palette" })} onRefresh={() => void refresh()} onMenu={() => setMobileOpen(!mobileOpen)} />
+      <Topbar crumb={TABS[tab]} connected={data.connected} loaded={data.loaded} dark={dark} onToggleDark={() => setDark((value) => !value)} onSearch={() => setModal({ kind: "palette" })} onRefresh={() => void refresh()} onMenu={() => setMobileOpen(!mobileOpen)} />
       <main>
         {tab === "overview" && <Overview ctx={ctx} />}
         {tab === "tasks" && <Tasks />}
