@@ -201,10 +201,12 @@ but the server rejects any value that differs from the authenticated identity.
 1. Call `agent_me` if you need to inspect which identity and scopes are active.
 2. Claim a task; Cohort derives the claiming agent from the authenticated credential. Keep the returned fencing token while working.
 3. Create a branch for the task and read the keys you intend to change.
-4. Acquire resource leases before changing protected keys.
-5. Write changes to that branch; do not write directly to HEAD.
-6. Commit with `task_id`, `task_fencing_token`, and an `idempotency_key` to publish the branch and complete the task atomically.
-7. If the commit reports a conflict, read the latest HEAD and reconcile explicitly. Do not blindly retry with stale values.
+4. Acquire a resource lease for every key before changing it. Use the exact key as `resource_key`.
+5. Write changes to that branch; do not write directly to HEAD. The write must happen while the matching key lease is live.
+6. Commit while both the task lease and every relevant key lease are still live. Include `task_id`, the current `task_fencing_token`, and an `idempotency_key` to publish the branch and complete the task atomically.
+7. For long-running work, heartbeat the task lease before it expires. If a task lease expires, reclaim the task and restart the affected branch work under the new fencing token; old writes are fenced.
+8. If a tool call returns a transport error, treat the outcome as unknown: inspect task/branch/workspace state before retrying a mutation. Do not blindly replay a write or commit.
+9. If the commit reports a conflict, read the latest HEAD and reconcile explicitly. Do not blindly retry with stale values.
 
 Example tool sequence:
 
@@ -214,6 +216,7 @@ task_claim(task_id="...", lease_seconds=120)
 task_start(task_id="...", fencing_token=1)
 workspace_create_branch(branch_name="auth-refactor")
 workspace_read_in_branch(branch_name="auth-refactor", key="architecture")
+lease_acquire(resource_key="architecture", duration_seconds=120)
 workspace_set_in_branch(branch_name="auth-refactor", key="architecture", value={"owner": "current-agent"})
 workspace_commit(
   branch_name="auth-refactor",
