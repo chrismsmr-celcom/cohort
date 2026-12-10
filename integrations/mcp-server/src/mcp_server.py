@@ -99,7 +99,11 @@ class _ExpectedStreamableHTTPSessionCloseFilter(logging.Filter):
 def _install_expected_mcp_close_log_filter() -> None:
     """Avoid reporting the SDK's known, harmless session-close race as ERROR."""
     logger = logging.getLogger("mcp.server.streamable_http")
-    if not any(isinstance(item, _ExpectedStreamableHTTPSessionCloseFilter) for item in logger.filters):
+    installed = any(
+        isinstance(item, _ExpectedStreamableHTTPSessionCloseFilter)
+        for item in logger.filters
+    )
+    if not installed:
         logger.addFilter(_ExpectedStreamableHTTPSessionCloseFilter())
 
 
