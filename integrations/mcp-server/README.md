@@ -24,6 +24,7 @@ committed state, leases, events, open branches, and tasks in SQLite.
 - Python 3.10+
 - An MCP-compatible client
 - One local checkout of this repository
+- MCP Python SDK `>=1.29.1,<1.30.0` (the 1.30.0 server has a known `ClosedResourceError` log regression on normal Streamable HTTP session teardown; see [upstream issue #3833](https://github.com/modelcontextprotocol/python-sdk/issues/3833)). Revisit this upper bound after an upstream fix is released.
 
 ## Install from the repository root
 
