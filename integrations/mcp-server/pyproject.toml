@@ -8,7 +8,7 @@ version = "0.2.0"
 description = "Persistent multi-agent coordination MCP server for Cerbere Cohort"
 requires-python = ">=3.10"
 dependencies = [
-    "mcp>=1.9.0,<2.0.0",
+    "mcp>=1.29.1,<1.30.0",
     "cerbere-cohort[postgres]",
 ]
 
