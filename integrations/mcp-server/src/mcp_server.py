@@ -12,6 +12,7 @@ import time
 import uuid
 import functools
 import json
+import logging
 import os
 import math
 import threading
@@ -68,6 +69,42 @@ def structured_tool_errors(fn):
             raise ToolError(json.dumps(_error_envelope(exc), ensure_ascii=False)) from exc
 
     return wrapper
+
+
+class _ExpectedStreamableHTTPSessionCloseFilter(logging.Filter):
+    """Demote the MCP SDK 1.30.0 false-positive raised during normal DELETE teardown.
+
+    The SDK closes the standalone GET stream during session termination. With
+    AnyIO 4.16+, the blocked reader wakes with ClosedResourceError, which SDK
+    1.30.0 incorrectly logs as an unexpected ERROR. Keep all other exceptions
+    at their original severity.
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if (
+            record.name == "mcp.server.streamable_http"
+            and record.getMessage() == "Error in standalone SSE writer"
+            and record.exc_info is not None
+        ):
+            exc = record.exc_info[1]
+            if (
+                exc.__class__.__name__ == "ClosedResourceError"
+                and exc.__class__.__module__.startswith("anyio")
+            ):
+                record.levelno = logging.DEBUG
+                record.levelname = logging.getLevelName(logging.DEBUG)
+        return True
+
+
+def _install_expected_mcp_close_log_filter() -> None:
+    """Avoid reporting the SDK's known, harmless session-close race as ERROR."""
+    logger = logging.getLogger("mcp.server.streamable_http")
+    installed = any(
+        isinstance(item, _ExpectedStreamableHTTPSessionCloseFilter)
+        for item in logger.filters
+    )
+    if not installed:
+        logger.addFilter(_ExpectedStreamableHTTPSessionCloseFilter())
 
 
 class MCPAuthorizationError(CerbereError):

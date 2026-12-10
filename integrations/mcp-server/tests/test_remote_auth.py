@@ -382,3 +382,48 @@ def test_stdio_bound_agent_identity_is_resolved_without_client_argument(tmp_path
             _resolve_request_agent_id(service, "different-agent")
     finally:
         service.close()
+
+
+def test_expected_mcp_session_close_error_is_demoted_only_for_closed_resource():
+    import logging
+
+    from mcp_server import _ExpectedStreamableHTTPSessionCloseFilter
+
+    class ClosedResourceError(Exception):
+        pass
+
+    ClosedResourceError.__module__ = "anyio.streams.memory"
+
+    filter_ = _ExpectedStreamableHTTPSessionCloseFilter()
+    record = logging.LogRecord(
+        "mcp.server.streamable_http",
+        logging.ERROR,
+        __file__,
+        1,
+        "Error in standalone SSE writer",
+        (),
+        (ClosedResourceError, ClosedResourceError(), None),
+    )
+
+    assert filter_.filter(record) is True
+    assert record.levelno == logging.DEBUG
+    assert record.levelname == "DEBUG"
+
+
+def test_unrelated_mcp_sse_errors_keep_error_severity():
+    import logging
+
+    from mcp_server import _ExpectedStreamableHTTPSessionCloseFilter
+
+    record = logging.LogRecord(
+        "mcp.server.streamable_http",
+        logging.ERROR,
+        __file__,
+        1,
+        "Error in standalone SSE writer",
+        (),
+        (RuntimeError, RuntimeError("unexpected transport failure"), None),
+    )
+
+    assert _ExpectedStreamableHTTPSessionCloseFilter().filter(record) is True
+    assert record.levelno == logging.ERROR
