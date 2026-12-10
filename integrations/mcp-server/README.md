@@ -164,8 +164,15 @@ the configured organization.
 
 ## MCP tools
 
+For authenticated HTTP requests, the server derives `agent_id` from the
+Bearer credential. Clients do not need to send it to task, lease, or branch
+tools. Call `agent_me` to inspect the identity, organization, and scopes bound
+to the current connection. Supplying `agent_id` remains backward-compatible,
+but the server rejects any value that differs from the authenticated identity.
+
 | Tool | Purpose |
 | --- | --- |
+| `agent_me` | Inspect the authenticated agent identity and granted scopes |
 | `workspace_get_state` | Read committed state and HEAD version |
 | `workspace_create_branch` | Create an isolated branch |
 | `workspace_read_in_branch` | Read a key from a branch |
@@ -191,8 +198,8 @@ the configured organization.
 
 ### Recommended agent workflow
 
-1. Use the `agent_id` bound to your credential.
-2. Claim a task and keep its fencing token while working.
+1. Call `agent_me` if you need to inspect which identity and scopes are active.
+2. Claim a task; Cohort derives the claiming agent from the authenticated credential. Keep the returned fencing token while working.
 3. Create a branch for the task and read the keys you intend to change.
 4. Acquire resource leases before changing protected keys.
 5. Write changes to that branch; do not write directly to HEAD.
@@ -202,13 +209,13 @@ the configured organization.
 Example tool sequence:
 
 ```text
-task_claim(task_id="...", agent_id="cursor", lease_seconds=120)
-task_start(task_id="...", agent_id="cursor", fencing_token=1)
-workspace_create_branch(agent_id="cursor", branch_name="auth-refactor")
-workspace_read_in_branch(agent_id="cursor", branch_name="auth-refactor", key="architecture")
-workspace_set_in_branch(agent_id="cursor", branch_name="auth-refactor", key="architecture", value={"owner": "cursor"})
+agent_me()
+task_claim(task_id="...", lease_seconds=120)
+task_start(task_id="...", fencing_token=1)
+workspace_create_branch(branch_name="auth-refactor")
+workspace_read_in_branch(branch_name="auth-refactor", key="architecture")
+workspace_set_in_branch(branch_name="auth-refactor", key="architecture", value={"owner": "current-agent"})
 workspace_commit(
-  agent_id="cursor",
   branch_name="auth-refactor",
   task_id="...",
   task_fencing_token=1,
