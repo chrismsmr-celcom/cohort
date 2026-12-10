@@ -78,6 +78,26 @@ _request_principal: contextvars.ContextVar[dict[str, Any] | None] = contextvars.
     "cohort_mcp_request_principal", default=None
 )
 
+
+def _resolve_request_agent_id(service, supplied_agent_id: str | None = None) -> str:
+    """Resolve identity from authenticated request context, never from client input.
+
+    A supplied ID remains accepted for backwards compatibility, but can only
+    confirm the authenticated identity; it cannot select or impersonate one.
+    """
+    principal = _request_principal.get()
+    bound_agent_id = (
+        principal.get("agent_id") if principal is not None
+        else getattr(service, "authenticated_agent_id", None)
+    )
+    if bound_agent_id:
+        if supplied_agent_id and supplied_agent_id != bound_agent_id:
+            raise ValueError("agent_id does not match the identity bound to this MCP request")
+        return bound_agent_id
+    if supplied_agent_id and supplied_agent_id.strip():
+        return supplied_agent_id
+    raise ValueError("Authenticated agent identity is unavailable; connect an agent credential first")
+
 def _oauth_enabled() -> bool:
     return os.getenv("COHORT_MCP_OAUTH_ENABLED", "false").strip().lower() in {
         "1", "true", "yes", "on"
@@ -876,48 +896,73 @@ def create_server(service: CohortService, host: str = "127.0.0.1", port: int = 8
 
     @mcp.tool()
     @structured_tool_errors
+    def agent_me() -> dict[str, Any]:
+        """Return the identity and permissions bound to this authenticated MCP connection."""
+        principal = _request_principal.get()
+        if principal is not None:
+            return {
+                "agent_id": principal.get("agent_id"),
+                "organization_id": principal.get("organization_id"),
+                "principal_type": principal.get("principal_type"),
+                "scopes": sorted(principal.get("scopes") or []),
+            }
+        agent_id = getattr(service, "authenticated_agent_id", None)
+        if agent_id:
+            return {
+                "agent_id": agent_id,
+                "organization_id": getattr(service, "organization_id", None),
+                "principal_type": "agent",
+                "scopes": sorted(getattr(service, "agent_scopes", None) or []),
+            }
+        raise MCPAuthorizationError("Authenticated MCP identity is unavailable")
+
+    @mcp.tool()
+    @structured_tool_errors
     def workspace_get_state() -> dict[str, Any]:
         """Return the current committed workspace state and HEAD version."""
         return service.get_state()
 
     @mcp.tool()
     @structured_tool_errors
-    def workspace_create_branch(agent_id: str, branch_name: str) -> dict[str, str]:
-        """Create an isolated branch from the current HEAD before editing shared state."""
-        return service.create_branch(agent_id, branch_name)
+    def workspace_create_branch(branch_name: str, agent_id: str | None = None) -> dict[str, str]:
+        """Create an isolated branch for the authenticated agent."""
+        return service.create_branch(_resolve_request_agent_id(service, agent_id), branch_name)
 
     @mcp.tool()
     @structured_tool_errors
-    def workspace_read_in_branch(agent_id: str, branch_name: str, key: str) -> dict[str, Any]:
-        """Read one key from an agent's isolated branch."""
-        return service.read_branch(agent_id, branch_name, key)
+    def workspace_read_in_branch(branch_name: str, key: str, agent_id: str | None = None) -> dict[str, Any]:
+        """Read one key from the authenticated agent's isolated branch."""
+        return service.read_branch(_resolve_request_agent_id(service, agent_id), branch_name, key)
 
     @mcp.tool()
     @structured_tool_errors
     def workspace_set_in_branch(
-        agent_id: str, branch_name: str, key: str, value: Any, intent: str | None = None
+        branch_name: str, key: str, value: Any, intent: str | None = None,
+        agent_id: str | None = None,
     ) -> dict[str, Any]:
-        """Write a JSON value to a branch. The write is persisted immediately."""
-        return service.write_branch(agent_id, branch_name, key, value, intent)
+        """Write a JSON value to the authenticated agent's branch."""
+        return service.write_branch(_resolve_request_agent_id(service, agent_id), branch_name, key, value, intent)
 
     @mcp.tool()
     @structured_tool_errors
     def workspace_delete_in_branch(
-        agent_id: str, branch_name: str, key: str, intent: str | None = None
+        branch_name: str, key: str, intent: str | None = None,
+        agent_id: str | None = None,
     ) -> dict[str, Any]:
-        """Delete a key from a branch. The deletion is persisted immediately."""
-        return service.delete_branch_key(agent_id, branch_name, key, intent)
+        """Delete a key from the authenticated agent's branch."""
+        return service.delete_branch_key(_resolve_request_agent_id(service, agent_id), branch_name, key, intent)
 
     @mcp.tool()
     @structured_tool_errors
     def workspace_commit(
-        agent_id: str, branch_name: str, task_id: str | None = None,
+        branch_name: str, task_id: str | None = None,
         task_fencing_token: int | None = None, idempotency_key: str | None = None,
-        result: Any = None,
+        result: Any = None, agent_id: str | None = None,
     ) -> dict[str, Any]:
-        """Commit a branch, optionally completing its fenced task in the same transaction."""
+        """Commit the authenticated agent's branch, optionally completing its fenced task."""
         return service.commit_branch(
-            agent_id, branch_name, task_id, task_fencing_token, idempotency_key, result
+            _resolve_request_agent_id(service, agent_id), branch_name,
+            task_id, task_fencing_token, idempotency_key, result
         )
 
     @mcp.tool()
@@ -946,34 +991,34 @@ def create_server(service: CohortService, host: str = "127.0.0.1", port: int = 8
 
     @mcp.tool()
     @structured_tool_errors
-    def task_claim(task_id: str, agent_id: str, lease_seconds: float = 60):
-        """Claim a pending or expired task and receive its fencing token."""
-        return service.claim_task(task_id, agent_id, lease_seconds)
+    def task_claim(task_id: str, lease_seconds: float = 60, agent_id: str | None = None):
+        """Claim a pending or expired task as the authenticated agent."""
+        return service.claim_task(task_id, _resolve_request_agent_id(service, agent_id), lease_seconds)
 
     @mcp.tool()
     @structured_tool_errors
-    def task_start(task_id: str, agent_id: str, fencing_token: int):
-        """Start an assigned task using its current fencing token."""
-        return service.start_task(task_id, agent_id, fencing_token)
+    def task_start(task_id: str, fencing_token: int, agent_id: str | None = None):
+        """Start a task assigned to the authenticated agent."""
+        return service.start_task(task_id, _resolve_request_agent_id(service, agent_id), fencing_token)
 
     @mcp.tool()
     @structured_tool_errors
-    def task_heartbeat(task_id: str, agent_id: str, fencing_token: int, lease_seconds: float = 60):
-        """Renew an active task lease."""
-        return service.heartbeat_task(task_id, agent_id, fencing_token, lease_seconds)
+    def task_heartbeat(task_id: str, fencing_token: int, lease_seconds: float = 60, agent_id: str | None = None):
+        """Renew the authenticated agent's active task lease."""
+        return service.heartbeat_task(task_id, _resolve_request_agent_id(service, agent_id), fencing_token, lease_seconds)
 
     @mcp.tool()
     @structured_tool_errors
-    def task_complete(task_id: str, agent_id: str, fencing_token: int,
-                      result: Any, idempotency_key: str):
-        """Complete a task exactly once using its current fencing token."""
-        return service.complete_task(task_id, agent_id, fencing_token, result, idempotency_key)
+    def task_complete(task_id: str, fencing_token: int, result: Any,
+                      idempotency_key: str, agent_id: str | None = None):
+        """Complete a task exactly once as the authenticated agent."""
+        return service.complete_task(task_id, _resolve_request_agent_id(service, agent_id), fencing_token, result, idempotency_key)
 
     @mcp.tool()
     @structured_tool_errors
-    def task_fail(task_id: str, agent_id: str, fencing_token: int, error: str):
-        """Mark an active task failed using its current fencing token."""
-        return service.fail_task(task_id, agent_id, fencing_token, error)
+    def task_fail(task_id: str, fencing_token: int, error: str, agent_id: str | None = None):
+        """Mark the authenticated agent's active task failed."""
+        return service.fail_task(task_id, _resolve_request_agent_id(service, agent_id), fencing_token, error)
 
     @mcp.tool()
     @structured_tool_errors
@@ -984,16 +1029,17 @@ def create_server(service: CohortService, host: str = "127.0.0.1", port: int = 8
     @mcp.tool()
     @structured_tool_errors
     def lease_acquire(
-        agent_id: str, resource_key: str, duration_seconds: float = 30.0
+        resource_key: str, duration_seconds: float = 30.0,
+        agent_id: str | None = None,
     ) -> dict[str, Any]:
-        """Acquire a time-limited lease on a shared resource."""
-        return service.acquire_lease(agent_id, resource_key, duration_seconds)
+        """Acquire a time-limited lease as the authenticated agent."""
+        return service.acquire_lease(_resolve_request_agent_id(service, agent_id), resource_key, duration_seconds)
 
     @mcp.tool()
     @structured_tool_errors
-    def lease_release(agent_id: str, resource_key: str) -> dict[str, bool]:
-        """Release a lease owned by the calling agent."""
-        return service.release_lease(agent_id, resource_key)
+    def lease_release(resource_key: str, agent_id: str | None = None) -> dict[str, bool]:
+        """Release a lease owned by the authenticated agent."""
+        return service.release_lease(_resolve_request_agent_id(service, agent_id), resource_key)
 
     @mcp.tool()
     @structured_tool_errors

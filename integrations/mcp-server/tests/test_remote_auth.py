@@ -343,3 +343,42 @@ def test_fastmcp_exposes_asgi_streamable_http_app(tmp_path):
         assert callable(app)
     finally:
         service.close()
+
+
+
+def test_authenticated_agent_identity_is_resolved_without_client_argument(tmp_path):
+    from mcp_server import _resolve_request_agent_id
+
+    service = CohortService(tmp_path / "derived-identity.db")
+    token = _request_principal.set({
+        "principal_type": "agent",
+        "organization_id": "org-a",
+        "agent_id": "credential-bound-agent",
+        "scopes": ["workspace:read", "workspace:write", "leases:write"],
+    })
+    try:
+        assert _resolve_request_agent_id(service) == "credential-bound-agent"
+        # Backwards-compatible explicit IDs may confirm, but never override,
+        # the identity authenticated by the bearer credential.
+        assert _resolve_request_agent_id(service, "credential-bound-agent") == "credential-bound-agent"
+        with pytest.raises(ValueError, match="identity bound"):
+            _resolve_request_agent_id(service, "attacker-controlled-agent")
+    finally:
+        _request_principal.reset(token)
+        service.close()
+
+
+def test_stdio_bound_agent_identity_is_resolved_without_client_argument(tmp_path):
+    from mcp_server import _resolve_request_agent_id
+
+    service = CohortService(
+        tmp_path / "stdio-derived-identity.db",
+        authenticated_agent_id="stdio-bound-agent",
+        agent_scopes=["workspace:read", "workspace:write"],
+    )
+    try:
+        assert _resolve_request_agent_id(service) == "stdio-bound-agent"
+        with pytest.raises(ValueError, match="identity bound"):
+            _resolve_request_agent_id(service, "different-agent")
+    finally:
+        service.close()
